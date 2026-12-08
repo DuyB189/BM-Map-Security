@@ -1013,7 +1013,7 @@ export default function StatsDashboardModal({
 	};
 
 	return (
-		<div className="fixed inset-0 bg-slate-950/45 backdrop-blur-sm z-[2000] flex items-center justify-center p-2 sm:p-4">
+		<div className="fixed inset-0 bg-slate-950/60 z-[2000] flex items-center justify-center p-2 sm:p-4">
 			<motion.div
 				initial={{ opacity: 0, scale: 0.98, y: 15 }}
 				animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -2150,7 +2150,7 @@ export default function StatsDashboardModal({
 
 			{/* Sub-modal: Counted Items List */}
 			{activeListModal && (
-				<div className="fixed inset-0 bg-slate-950/60 backdrop-blur-md z-[2100] flex items-center justify-center p-4 animate-fade-in">
+				<div className="fixed inset-0 bg-slate-950/70 z-[2100] flex items-center justify-center p-4 animate-fade-in">
 					<div className="bg-white rounded-[24px] w-full max-w-4xl shadow-2xl overflow-hidden max-h-[88vh] flex flex-col border border-slate-100 animate-scale-up">
 						{/* Header */}
 						<div className="px-6 py-4 bg-slate-50 border-b border-slate-100 flex items-center justify-between gap-4">

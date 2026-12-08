@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
 	Search,
 	Eye,
@@ -96,6 +96,20 @@ export default function Sidebar({
 	onOpenCatalog,
 }: SidebarProps) {
 	const [searchGroup, setSearchGroup] = useState<string>("");
+	const [localSearch, setLocalSearch] = useState<string>(searchQuery);
+
+	useEffect(() => {
+		setLocalSearch(searchQuery);
+	}, [searchQuery]);
+
+	useEffect(() => {
+		const timer = setTimeout(() => {
+			if (localSearch !== searchQuery) {
+				setSearchQuery(localSearch);
+			}
+		}, 180);
+		return () => clearTimeout(timer);
+	}, [localSearch, searchQuery, setSearchQuery]);
 
 	const allTargets = useMemo(() => data.menu.map((m) => m.target), [data.menu]);
 	const allHidden = allTargets.length > 0 && allTargets.every((t) => hiddenLayers.includes(t));
@@ -162,7 +176,7 @@ export default function Sidebar({
 			animate={{ x: isMenuOpen ? 0 : -350 }}
 			transition={{ type: "spring", damping: 24, stiffness: 140 }}
 			style={{ maxHeight: "calc(100vh - 102px)" }}
-			className="absolute top-[86px] left-4 w-[316px] bg-white/95 backdrop-blur-xl border border-slate-200/90 z-[900] flex flex-col shadow-xl rounded-2xl overflow-hidden select-none">
+			className="absolute top-[86px] left-4 w-[316px] bg-white border border-slate-200/90 z-[900] flex flex-col shadow-xl rounded-2xl overflow-hidden select-none">
 			{/* Ô TÌM KIẾM NHANH + BỘ LỌC NHÓM & ĐỊA BÀN (1.2.f) */}
 			<div className="p-3.5 border-b border-slate-100 bg-slate-50/60 space-y-2">
 				<div className="relative">
@@ -171,13 +185,16 @@ export default function Sidebar({
 						type="text"
 						placeholder="Tìm vụ việc, đối tượng, CCCD, địa bàn..."
 						className="w-full bg-white border border-slate-200 focus:border-sky-500 rounded-xl py-2.5 pl-9 pr-8 text-[13px] text-slate-800 placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-sky-500/15 transition-all font-medium"
-						value={searchQuery}
-						onChange={(e) => setSearchQuery(e.target.value)}
+						value={localSearch}
+						onChange={(e) => setLocalSearch(e.target.value)}
 					/>
-					{searchQuery && (
+					{localSearch && (
 						<button
 							type="button"
-							onClick={() => setSearchQuery("")}
+							onClick={() => {
+								setLocalSearch("");
+								setSearchQuery("");
+							}}
 							className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-slate-400 hover:text-slate-700 cursor-pointer"
 							title="Xóa từ khóa tìm kiếm">
 							<X className="w-4 h-4" />

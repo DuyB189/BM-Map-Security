@@ -22,6 +22,18 @@ import { AnimatePresence, motion } from "motion/react";
 import { GIS_DATA as INITIAL_DATA } from "./constants";
 import { GISData } from "./types";
 import { getSvgPath } from "./utils/icons";
+import {
+	buildMarkerPopupHtml,
+	CLUSTERS_LAYER_ID,
+	ensurePinIcons,
+	handleMissingClusterImage,
+	HOVER_LAYER_ID,
+	HOVER_SOURCE_ID,
+	MARKERS_SOURCE_ID,
+	MarkerRecord,
+	PULSE_LAYER_ID,
+	UNCLUSTERED_LAYER_ID,
+} from "./utils/mapMarkers";
 import { formatDate } from "./utils/date";
 import { getLocalDateStr, getLocalDateTimeStr } from "./utils/dateUtils";
 import {
@@ -154,7 +166,9 @@ const describeEntityChanges = (oldItem: any, newItem: any): string => {
 		(Math.abs(Number(oldItem.lng) - Number(newItem.lng)) > 1e-6 ||
 			Math.abs(Number(oldItem.lat) - Number(newItem.lat)) > 1e-6)
 	) {
-		changes.push(`Dời tọa độ (${Number(newItem.lng).toFixed(5)}, ${Number(newItem.lat).toFixed(5)})`);
+		changes.push(
+			`Dời tọa độ (${Number(newItem.lng).toFixed(5)}, ${Number(newItem.lat).toFixed(5)})`,
+		);
 	}
 
 	if (JSON.stringify(oldItem.coordinates || []) !== JSON.stringify(newItem.coordinates || [])) {
@@ -776,22 +790,20 @@ export default function App() {
 		setSelectedDetails(null);
 	}, [activeMenu]);
 
-	const markersRef = useRef<
-		{ marker: maplibregl.Marker; id: string | number; category: string }[]
-	>([]);
+	const markerRecordsRef = useRef<Map<string, MarkerRecord>>(new Map());
+	const markerRecordsListRef = useRef<MarkerRecord[]>([]);
+	const activePopupRef = useRef<maplibregl.Popup | null>(null);
+	const latestMarkersGeoJsonRef = useRef<GeoJSON.FeatureCollection>({
+		type: "FeatureCollection",
+		features: [],
+	});
+	const pausePulseRef = useRef(false);
 	const mapHotspotsRef = useRef<Set<string>>(new Set());
 	const mapRoutesRef = useRef<Set<string>>(new Set());
 
-	// Fetch tile server URL first
+	// Fetch tile server URL first (100% offline mbtiles:// protocol)
 	useEffect(() => {
-		// @ts-ignore
-		if (window.ipcRenderer) {
-			// Use standard custom mbtiles:// protocol which serves phuongbinhminh.mbtiles directly
-			setTileServerUrl(`mbtiles://tiles/{z}/{x}/{y}?v=${tileVersion}`);
-		} else {
-			// Fallback for non-electron environment (browser testing)
-			setTileServerUrl("https://a.tile.openstreetmap.org/{z}/{x}/{y}.png");
-		}
+		setTileServerUrl(`mbtiles://tiles/{z}/{x}/{y}?v=${tileVersion}`);
 	}, [tileVersion]);
 
 	const handleUpdateMap = async (): Promise<{ success: boolean; reason?: string }> => {
@@ -879,208 +891,218 @@ export default function App() {
 
 		try {
 			map.current = new maplibregl.Map({
-			container: mapContainer.current,
-			style: {
-				version: 8,
-				sources: {
-					"osm-region": {
-						type: "raster",
-						tiles: [tileServerUrl],
-						tileSize: 256,
-						minzoom: 5,
-						maxzoom: 13,
+				container: mapContainer.current,
+				style: {
+					version: 8,
+					sources: {
+						"osm-region": {
+							type: "raster",
+							tiles: [tileServerUrl],
+							tileSize: 256,
+							minzoom: 5,
+							maxzoom: 13,
+						},
+						"osm-province": {
+							type: "raster",
+							tiles: [tileServerUrl],
+							tileSize: 256,
+							minzoom: 14,
+							maxzoom: 16,
+						},
+						"osm-ward-hd": {
+							type: "raster",
+							tiles: [tileServerUrl],
+							tileSize: 256,
+							minzoom: 17,
+							maxzoom: 18,
+						},
+						"binhminh-mask-source": {
+							type: "geojson",
+							data: BINH_MINH_MASK_GEOJSON as any,
+						},
+						"binhminh-boundary-source": {
+							type: "geojson",
+							data: binhminhBoundaryData as any,
+						},
 					},
-					"osm-province": {
-						type: "raster",
-						tiles: [tileServerUrl],
-						tileSize: 256,
-						minzoom: 14,
-						maxzoom: 16,
-					},
-					"osm-ward-hd": {
-						type: "raster",
-						tiles: [tileServerUrl],
-						tileSize: 256,
-						minzoom: 17,
-						maxzoom: 18,
-					},
-					"binhminh-mask-source": {
-						type: "geojson",
-						data: BINH_MINH_MASK_GEOJSON as any,
-					},
-					"binhminh-boundary-source": {
-						type: "geojson",
-						data: binhminhBoundaryData as any,
-					},
+					layers: [
+						{
+							id: "osm-region",
+							type: "raster",
+							source: "osm-region",
+							paint: {
+								"raster-resampling": "linear",
+								"raster-contrast": 0.1,
+								"raster-saturation": 0.08,
+								"raster-fade-duration": 120,
+							},
+						},
+						{
+							id: "osm-province",
+							type: "raster",
+							source: "osm-province",
+							minzoom: 13.15,
+							paint: {
+								"raster-resampling": "linear",
+								"raster-contrast": 0.1,
+								"raster-saturation": 0.08,
+								"raster-fade-duration": 120,
+							},
+						},
+						{
+							id: "osm-ward-hd",
+							type: "raster",
+							source: "osm-ward-hd",
+							minzoom: 16.15,
+							paint: {
+								"raster-resampling": "linear",
+								"raster-contrast": 0.12,
+								"raster-saturation": 0.08,
+								"raster-fade-duration": 120,
+							},
+						},
+						{
+							id: "binhminh-outside-mask",
+							type: "fill",
+							source: "binhminh-mask-source",
+							paint: {
+								"fill-color": "#0f172a",
+								"fill-opacity": [
+									"interpolate",
+									["linear"],
+									["zoom"],
+									9,
+									0.14,
+									13,
+									0.08,
+									16,
+									0.05,
+								],
+							},
+						},
+						{
+							id: "binhminh-ward-fill",
+							type: "fill",
+							source: "binhminh-boundary-source",
+							paint: {
+								"fill-color": "#e11d48",
+								"fill-opacity": [
+									"interpolate",
+									["linear"],
+									["zoom"],
+									8.5,
+									0.12,
+									12,
+									0.04,
+									14.5,
+									0.0,
+								],
+							},
+						},
+						{
+							id: "binhminh-boundary-glow",
+							type: "line",
+							source: "binhminh-boundary-source",
+							layout: {
+								"line-join": "round",
+								"line-cap": "round",
+							},
+							paint: {
+								"line-color": "#f43f5e",
+								"line-width": [
+									"interpolate",
+									["linear"],
+									["zoom"],
+									9,
+									5,
+									13,
+									9,
+									17,
+									14,
+								],
+								"line-opacity": 0.28,
+								"line-blur": 2,
+							},
+						},
+						{
+							id: "binhminh-boundary-casing",
+							type: "line",
+							source: "binhminh-boundary-source",
+							layout: {
+								"line-join": "round",
+								"line-cap": "round",
+							},
+							paint: {
+								"line-color": "#ffffff",
+								"line-width": [
+									"interpolate",
+									["linear"],
+									["zoom"],
+									9,
+									2.5,
+									13,
+									4.2,
+									17,
+									5.5,
+								],
+								"line-opacity": 0.92,
+							},
+						},
+						{
+							id: "binhminh-boundary-line",
+							type: "line",
+							source: "binhminh-boundary-source",
+							layout: {
+								"line-join": "round",
+								"line-cap": "round",
+							},
+							paint: {
+								"line-color": "#e11d48",
+								"line-width": [
+									"interpolate",
+									["linear"],
+									["zoom"],
+									9,
+									1.6,
+									13,
+									2.6,
+									17,
+									3.4,
+								],
+								"line-dasharray": [4, 2],
+							},
+						},
+					],
 				},
-				layers: [
-					{
-						id: "osm-region",
-						type: "raster",
-						source: "osm-region",
-						paint: {
-							"raster-resampling": "linear",
-							"raster-contrast": 0.1,
-							"raster-saturation": 0.08,
-							"raster-fade-duration": 120,
-						},
-					},
-					{
-						id: "osm-province",
-						type: "raster",
-						source: "osm-province",
-						minzoom: 13.15,
-						paint: {
-							"raster-resampling": "linear",
-							"raster-contrast": 0.1,
-							"raster-saturation": 0.08,
-							"raster-fade-duration": 120,
-						},
-					},
-					{
-						id: "osm-ward-hd",
-						type: "raster",
-						source: "osm-ward-hd",
-						minzoom: 16.15,
-						paint: {
-							"raster-resampling": "linear",
-							"raster-contrast": 0.12,
-							"raster-saturation": 0.08,
-							"raster-fade-duration": 120,
-						},
-					},
-					{
-						id: "binhminh-outside-mask",
-						type: "fill",
-						source: "binhminh-mask-source",
-						paint: {
-							"fill-color": "#0f172a",
-							"fill-opacity": [
-								"interpolate",
-								["linear"],
-								["zoom"],
-								9,
-								0.14,
-								13,
-								0.08,
-								16,
-								0.05,
-							],
-						},
-					},
-					{
-						id: "binhminh-ward-fill",
-						type: "fill",
-						source: "binhminh-boundary-source",
-						paint: {
-							"fill-color": "#e11d48",
-							"fill-opacity": [
-								"interpolate",
-								["linear"],
-								["zoom"],
-								8.5,
-								0.12,
-								12,
-								0.04,
-								14.5,
-								0.0,
-							],
-						},
-					},
-					{
-						id: "binhminh-boundary-glow",
-						type: "line",
-						source: "binhminh-boundary-source",
-						layout: {
-							"line-join": "round",
-							"line-cap": "round",
-						},
-						paint: {
-							"line-color": "#f43f5e",
-							"line-width": [
-								"interpolate",
-								["linear"],
-								["zoom"],
-								9,
-								5,
-								13,
-								9,
-								17,
-								14,
-							],
-							"line-opacity": 0.28,
-							"line-blur": 2,
-						},
-					},
-					{
-						id: "binhminh-boundary-casing",
-						type: "line",
-						source: "binhminh-boundary-source",
-						layout: {
-							"line-join": "round",
-							"line-cap": "round",
-						},
-						paint: {
-							"line-color": "#ffffff",
-							"line-width": [
-								"interpolate",
-								["linear"],
-								["zoom"],
-								9,
-								2.5,
-								13,
-								4.2,
-								17,
-								5.5,
-							],
-							"line-opacity": 0.92,
-						},
-					},
-					{
-						id: "binhminh-boundary-line",
-						type: "line",
-						source: "binhminh-boundary-source",
-						layout: {
-							"line-join": "round",
-							"line-cap": "round",
-						},
-						paint: {
-							"line-color": "#e11d48",
-							"line-width": [
-								"interpolate",
-								["linear"],
-								["zoom"],
-								9,
-								1.6,
-								13,
-								2.6,
-								17,
-								3.4,
-							],
-							"line-dasharray": [4, 2],
-						},
-					},
+				center: [106.136138, 11.3814401], // Tọa độ trung tâm địa giới Phường Bình Minh
+				zoom: 12.2,
+				minZoom: 8.5,
+				maxZoom: 17.5,
+				pixelRatio: Math.min(window.devicePixelRatio || 1, 2),
+				maxBounds: [
+					[105.45, 10.35], // Góc Tây Nam (Mở rộng toàn tỉnh Tây Ninh & vùng phụ cận)
+					[106.85, 11.88], // Góc Đông Bắc (Toàn tỉnh Tây Ninh)
 				],
-			},
-			center: [106.136138, 11.3814401], // Tọa độ trung tâm địa giới Phường Bình Minh
-			zoom: 12.2,
-			minZoom: 8.5,
-			maxZoom: 17.5,
-			pixelRatio: Math.min(window.devicePixelRatio || 1, 2),
-			maxBounds: [
-				[105.45, 10.35], // Góc Tây Nam (Mở rộng toàn tỉnh Tây Ninh & vùng phụ cận)
-				[106.85, 11.88], // Góc Đông Bắc (Toàn tỉnh Tây Ninh)
-			],
-		});
+			});
 		} catch (mapInitErr) {
 			console.warn("[MapLibre] Không thể khởi tạo đồ họa bản đồ (WebGL):", mapInitErr);
 			map.current = null;
 			return;
 		}
 
-		map.current.on("load", () => {
-			setIsMapReady(true);
+		map.current.on("styleimagemissing", (e) => {
+			if (map.current) {
+				handleMissingClusterImage(map.current, e.id);
+			}
+		});
+
+		map.current.on("load", async () => {
+			if (!map.current) return;
+			await ensurePinIcons(map.current);
+			ensureMarkerLayers(map.current);
+			refreshMarkers();
 			updateLayers();
+			setIsMapReady(true);
 
 			// Add sovereignty markers for Hoàng Sa and Trường Sa
 			const addSovereigntyMarker = (lng: number, lat: number, name: string) => {
@@ -1104,7 +1126,24 @@ export default function App() {
 
 		map.current.on("styledata", () => {
 			// Re-add layers when style changes (e.g. satellite toggle)
+			if (map.current) {
+				void ensurePinIcons(map.current);
+				ensureMarkerLayers(map.current);
+			}
 			updateLayers();
+		});
+
+		map.current.on("mouseenter", CLUSTERS_LAYER_ID, () => {
+			if (map.current) map.current.getCanvas().style.cursor = "pointer";
+		});
+		map.current.on("mouseleave", CLUSTERS_LAYER_ID, () => {
+			if (map.current) map.current.getCanvas().style.cursor = "";
+		});
+		map.current.on("mouseenter", UNCLUSTERED_LAYER_ID, () => {
+			if (map.current) map.current.getCanvas().style.cursor = "pointer";
+		});
+		map.current.on("mouseleave", UNCLUSTERED_LAYER_ID, () => {
+			if (map.current) map.current.getCanvas().style.cursor = "";
 		});
 
 		map.current.on("click", (e) => {
@@ -1130,7 +1169,62 @@ export default function App() {
 				const newPoint: [number, number] = [e.lngLat.lng, e.lngLat.lat];
 				setRouteCoordinates((prev) => [...prev, newPoint]);
 			} else {
-				// Query rendered features to see if the user clicked on a Route Line!
+				// 1. Check cluster click -> zoom in to expand cluster
+				const clusterFeatures = map.current!.getLayer(CLUSTERS_LAYER_ID)
+					? map.current!.queryRenderedFeatures(e.point, {
+							layers: [CLUSTERS_LAYER_ID],
+						})
+					: [];
+				if (clusterFeatures.length > 0) {
+					const clusterFeature = clusterFeatures[0];
+					const clusterId = clusterFeature.properties?.cluster_id;
+					const source = map.current!.getSource(MARKERS_SOURCE_ID) as
+						| maplibregl.GeoJSONSource
+						| undefined;
+					if (
+						source &&
+						clusterId !== undefined &&
+						clusterFeature.geometry.type === "Point"
+					) {
+						const coords = clusterFeature.geometry.coordinates as [number, number];
+						source
+							.getClusterExpansionZoom(Number(clusterId))
+							.then((expansionZoom) => {
+								if (!map.current) return;
+								const currentZoom = map.current.getZoom();
+								const targetZoom = Math.min(
+									Math.max(expansionZoom + 0.6, currentZoom + 1.5),
+									18,
+								);
+								map.current.easeTo({
+									center: coords,
+									zoom: targetZoom,
+									duration: 450,
+								});
+							})
+							.catch(() => {});
+					}
+					return;
+				}
+
+				// 2. Check unclustered marker click -> open popup
+				const markerFeatures = map.current!.getLayer(UNCLUSTERED_LAYER_ID)
+					? map.current!.queryRenderedFeatures(e.point, {
+							layers: [UNCLUSTERED_LAYER_ID],
+						})
+					: [];
+				if (markerFeatures.length > 0) {
+					const recordKey = markerFeatures[0].properties?.recordKey;
+					const record = recordKey
+						? markerRecordsRef.current.get(String(recordKey))
+						: undefined;
+					if (record) {
+						openMarkerPopup(record);
+					}
+					return;
+				}
+
+				// 3. Query rendered features to see if the user clicked on a Route Line!
 				const features = map.current!.queryRenderedFeatures(e.point);
 				const routeFeature = features.find((f) => f.layer.id.startsWith("route-"));
 				if (routeFeature) {
@@ -1214,7 +1308,11 @@ export default function App() {
               </div>
             `;
 
-						new maplibregl.Popup({
+						if (activePopupRef.current) {
+							activePopupRef.current.remove();
+							activePopupRef.current = null;
+						}
+						activePopupRef.current = new maplibregl.Popup({
 							closeButton: false,
 							className: "custom-popup",
 						})
@@ -1228,6 +1326,10 @@ export default function App() {
 
 		return () => {
 			setIsMapReady(false); // Reset map ready state on cleanup
+			if (activePopupRef.current) {
+				activePopupRef.current.remove();
+				activePopupRef.current = null;
+			}
 			mapHotspotsRef.current.clear();
 			mapRoutesRef.current.clear();
 			if (map.current) map.current.remove();
@@ -1399,9 +1501,247 @@ export default function App() {
 				mapRoutesRef.current.delete(sourceId);
 			}
 		});
+
+		ensureMarkerLayers(map.current);
+	};
+
+	const ensureMarkerLayers = (mapInstance: maplibregl.Map) => {
+		if (!mapInstance.isStyleLoaded()) return;
+
+		if (!mapInstance.getSource(HOVER_SOURCE_ID)) {
+			mapInstance.addSource(HOVER_SOURCE_ID, {
+				type: "geojson",
+				data: { type: "FeatureCollection", features: [] },
+			});
+		}
+
+		if (!mapInstance.getLayer(HOVER_LAYER_ID)) {
+			mapInstance.addLayer({
+				id: HOVER_LAYER_ID,
+				type: "circle",
+				source: HOVER_SOURCE_ID,
+				paint: {
+					"circle-radius": ["interpolate", ["linear"], ["zoom"], 10, 14, 14, 20, 18, 26],
+					"circle-color": ["get", "color"],
+					"circle-opacity": 0.28,
+					"circle-stroke-width": 2.5,
+					"circle-stroke-color": ["get", "color"],
+				},
+			});
+		}
+
+		if (!mapInstance.getSource(MARKERS_SOURCE_ID)) {
+			mapInstance.addSource(MARKERS_SOURCE_ID, {
+				type: "geojson",
+				data: latestMarkersGeoJsonRef.current,
+				cluster: true,
+				clusterMaxZoom: 14,
+				clusterRadius: 24,
+			});
+		}
+
+		if (!mapInstance.getLayer(PULSE_LAYER_ID)) {
+			mapInstance.addLayer({
+				id: PULSE_LAYER_ID,
+				type: "circle",
+				source: MARKERS_SOURCE_ID,
+				filter: ["!", ["has", "point_count"]],
+				paint: {
+					"circle-color": ["get", "color"],
+					"circle-radius": 8,
+					"circle-opacity": 0.45,
+					"circle-stroke-color": ["get", "color"],
+					"circle-stroke-width": 1.5,
+					"circle-stroke-opacity": 0.65,
+					"circle-translate": [0, -2],
+				},
+			});
+		}
+
+		if (!mapInstance.getLayer(UNCLUSTERED_LAYER_ID)) {
+			mapInstance.addLayer({
+				id: UNCLUSTERED_LAYER_ID,
+				type: "symbol",
+				source: MARKERS_SOURCE_ID,
+				filter: ["!", ["has", "point_count"]],
+				layout: {
+					"icon-image": ["get", "iconId"],
+					"icon-anchor": "bottom",
+					"icon-allow-overlap": true,
+					"icon-ignore-placement": true,
+					"icon-size": [
+						"interpolate",
+						["linear"],
+						["zoom"],
+						10,
+						0.5,
+						12,
+						0.65,
+						14,
+						0.82,
+						16,
+						1.0,
+						18,
+						1.15,
+					],
+				},
+			});
+		}
+
+		if (!mapInstance.getLayer(CLUSTERS_LAYER_ID)) {
+			mapInstance.addLayer({
+				id: CLUSTERS_LAYER_ID,
+				type: "symbol",
+				source: MARKERS_SOURCE_ID,
+				filter: ["has", "point_count"],
+				layout: {
+					"icon-image": [
+						"concat",
+						"cluster-",
+						["to-string", ["get", "point_count_abbreviated"]],
+					],
+					"icon-allow-overlap": true,
+					"icon-ignore-placement": true,
+					"icon-size": [
+						"interpolate",
+						["linear"],
+						["zoom"],
+						10,
+						0.78,
+						13,
+						0.92,
+						16,
+						1.05,
+					],
+				},
+			});
+		}
+
+		try {
+			if (mapInstance.getLayer(HOVER_LAYER_ID)) mapInstance.moveLayer(HOVER_LAYER_ID);
+			if (mapInstance.getLayer(PULSE_LAYER_ID)) mapInstance.moveLayer(PULSE_LAYER_ID);
+			if (mapInstance.getLayer(UNCLUSTERED_LAYER_ID))
+				mapInstance.moveLayer(UNCLUSTERED_LAYER_ID);
+			if (mapInstance.getLayer(CLUSTERS_LAYER_ID)) mapInstance.moveLayer(CLUSTERS_LAYER_ID);
+		} catch {
+			// Ignore moveLayer errors during style transitions
+		}
+	};
+
+	const openMarkerPopup = (record: MarkerRecord) => {
+		if (!map.current) return;
+		if (activePopupRef.current) {
+			activePopupRef.current.remove();
+			activePopupRef.current = null;
+		}
+		const z = map.current.getZoom();
+		const scale = z <= 10 ? 0.5 : z <= 12 ? 0.65 : z <= 14 ? 0.82 : z <= 16 ? 1.0 : 1.15;
+		const yOffset = Math.round(Math.min(44, Math.max(22, 38 * scale)));
+
+		activePopupRef.current = new maplibregl.Popup({
+			offset: [0, -yOffset],
+			closeButton: false,
+			className: "custom-popup",
+		})
+			.setLngLat(record.offsetLngLat)
+			.setHTML(buildMarkerPopupHtml(record))
+			.addTo(map.current);
 	};
 
 	// Update Markers and Layers whenever data changes
+	useEffect(() => {
+		pausePulseRef.current = Boolean(
+			showForm ||
+			showCatalogModal ||
+			showStatsModal ||
+			showImportModal ||
+			showOfflineMapModal ||
+			showSystemHistoryModal ||
+			showBackupRestoreModal ||
+			showChangePasswordModal ||
+			showUserManagementModal ||
+			editIncidentData ||
+			editCameraData ||
+			editDoiTuongData ||
+			editCoQuanData ||
+			editCskdData ||
+			editDiemNongData ||
+			editTuyenDuongData,
+		);
+	}, [
+		showForm,
+		showCatalogModal,
+		showStatsModal,
+		showImportModal,
+		showOfflineMapModal,
+		showSystemHistoryModal,
+		showBackupRestoreModal,
+		showChangePasswordModal,
+		showUserManagementModal,
+		editIncidentData,
+		editCameraData,
+		editDoiTuongData,
+		editCoQuanData,
+		editCskdData,
+		editDiemNongData,
+		editTuyenDuongData,
+	]);
+
+	useEffect(() => {
+		if (!isMapReady || !map.current) return;
+
+		let rafId = 0;
+		let lastFrame = 0;
+
+		const animatePulse = (now: number) => {
+			rafId = requestAnimationFrame(animatePulse);
+			if (now - lastFrame < 40) return;
+			lastFrame = now;
+
+			if (
+				document.hidden ||
+				pausePulseRef.current ||
+				latestMarkersGeoJsonRef.current.features.length === 0
+			) {
+				return;
+			}
+
+			const mapInstance = map.current;
+			if (
+				!mapInstance ||
+				!mapInstance.isStyleLoaded() ||
+				!mapInstance.getLayer(PULSE_LAYER_ID)
+			) {
+				return;
+			}
+
+			const t = (now % 2200) / 2200;
+			const eased = 1 - Math.pow(1 - t, 3);
+			const z = mapInstance.getZoom();
+			const zoomScale =
+				z <= 10 ? 0.55 : z <= 12 ? 0.7 : z <= 14 ? 0.85 : z <= 16 ? 1.0 : 1.12;
+
+			mapInstance.setPaintProperty(
+				PULSE_LAYER_ID,
+				"circle-radius",
+				(6 + eased * 18) * zoomScale,
+			);
+			mapInstance.setPaintProperty(
+				PULSE_LAYER_ID,
+				"circle-opacity",
+				Math.max(0, (1 - eased) * 0.42),
+			);
+			mapInstance.setPaintProperty(
+				PULSE_LAYER_ID,
+				"circle-stroke-opacity",
+				Math.max(0, (1 - eased) * 0.75),
+			);
+		};
+
+		rafId = requestAnimationFrame(animatePulse);
+		return () => cancelAnimationFrame(rafId);
+	}, [isMapReady]);
+
 	useEffect(() => {
 		if (map.current && isMapReady) {
 			if (map.current.isStyleLoaded()) {
@@ -1416,138 +1756,14 @@ export default function App() {
 		}
 	}, [scopedData, hiddenLayers, isMapReady]);
 
-	const createMarker = (
-		originalLngLat: [number, number],
-		offsetLngLat: [number, number],
-		iconName: string,
-		color: string,
-		title: string,
-		details: Record<string, string>,
-		id: string | number,
-		category: string,
-	) => {
-		const el = document.createElement("div");
-		el.className = "custom-marker";
-		el.innerHTML = `
-      <div class="marker-inner">
-        <div class="marker-pulse" style="color: ${color};"></div>
-        <div class="marker-pin" style="background: ${color};">
-          <div style="color: white; width: 16px; height: 16px;">
-            <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">${getSvgPath(iconName)}</svg>
-          </div>
-        </div>
-        <div class="marker-arrow" style="border-top-color: ${color};"></div>
-      </div>
-    `;
-
-		let statusBadge = "";
-		const badgeKeys = ["Mức độ", "Cảnh báo", "Trạng thái"];
-		badgeKeys.forEach((k) => {
-			if (details[k]) {
-				const val = details[k];
-				let bg = "bg-slate-100 text-slate-600";
-				if (val === "Rất cao") bg = "bg-red-100 text-red-700";
-				else if (val === "Cao") bg = "bg-orange-100 text-orange-700";
-				else if (val === "Hoạt động" || val === "Đang hoạt động" || val === "Đã giải quyết")
-					bg = "bg-emerald-100 text-emerald-700";
-				else if (val === "Đang xử lý") bg = "bg-amber-100 text-amber-700";
-				else if (val === "Tạm ngưng") bg = "bg-rose-100 text-rose-700";
-				statusBadge = `<span class="px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider ${bg}">${val}</span>`;
-				delete details[k];
-			}
-		});
-
-		const detailsHtml = Object.entries(details)
-			.filter(([_, val]) => val)
-			.map(
-				([key, val]) => `
-        <div class="flex justify-between items-center py-1.5 border-b border-slate-50 last:border-0">
-          <span class="text-[10px] text-slate-400 font-medium">${key}</span>
-          <span class="text-[11px] text-slate-700 font-bold text-right truncate max-w-[130px]" title="${val}">${val}</span>
-        </div>
-      `,
-			)
-			.join("");
-
-		const popupHtml = `
-      <div class="w-[240px] overflow-hidden flex flex-col font-sans">
-        <!-- Header -->
-        <div class="px-4 py-3 relative overflow-hidden" style="background: linear-gradient(135deg, ${color}CC, ${color});">
-          <div class="absolute -right-4 -top-4 opacity-20 transform scale-150 pointer-events-none">
-            <svg viewBox="0 0 24 24" width="64" height="64" stroke="white" stroke-width="2" fill="none">${getSvgPath(iconName)}</svg>
-          </div>
-          <div class="relative z-10 flex flex-col gap-1">
-            <div class="flex items-center gap-2">
-              <div class="bg-white/20 p-1 rounded-lg backdrop-blur-md">
-                <svg viewBox="0 0 24 24" width="14" height="14" stroke="white" stroke-width="2" fill="none">${getSvgPath(iconName)}</svg>
-              </div>
-              <span class="text-[9px] text-white/90 font-bold uppercase tracking-widest">${category.split("-")[0]}</span>
-            </div>
-            <h3 class="font-bold text-white text-[14px] leading-tight drop-shadow-sm mt-1">${title}</h3>
-            ${statusBadge ? `<div class="mt-1">${statusBadge}</div>` : ""}
-          </div>
-        </div>
-
-        <!-- Body -->
-        <div class="p-4 bg-white flex flex-col gap-1">
-          ${detailsHtml}
-          
-          <div class="flex justify-between items-center py-1.5 border-b border-slate-50 last:border-0">
-            <span class="text-[10px] text-slate-400 font-medium">Tọa độ</span>
-            <span class="text-[10px] text-slate-500 font-mono bg-slate-50 px-1.5 py-0.5 rounded-md border border-slate-100">${Number.isFinite(Number(originalLngLat[0])) ? Number(originalLngLat[0]).toFixed(5) : "—"}, ${Number.isFinite(Number(originalLngLat[1])) ? Number(originalLngLat[1]).toFixed(5) : "—"}</span>
-          </div>
-        </div>
-
-        <!-- Footer Actions -->
-        <div class="px-4 py-2.5 bg-slate-50 flex items-center justify-between border-t border-slate-100">
-          <button 
-            class="text-[10px] text-sky-600 hover:text-sky-700 font-bold flex items-center gap-1 transition-colors"
-            onclick="handleViewDetailsGis('${id}', '${category}')"
-          >
-            <svg viewBox="0 0 24 24" width="12" height="12" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"></path><circle cx="12" cy="12" r="3"></circle></svg>
-            Chi tiết
-          </button>
-          <button 
-            class="text-[10px] text-red-500 hover:text-red-600 transition-colors flex items-center gap-1 font-bold" 
-            onclick="handleDeleteGis('${id}', '${category}')"
-          >
-            <svg viewBox="0 0 24 24" width="12" height="12" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"></path><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path></svg>
-            Xóa
-          </button>
-        </div>
-      </div>
-    `;
-
-		const marker = new maplibregl.Marker({ element: el, anchor: "bottom" })
-			.setLngLat(offsetLngLat)
-			.setPopup(
-				new maplibregl.Popup({
-					offset: [0, -40],
-					closeButton: false,
-					className: "custom-popup",
-				}).setHTML(popupHtml),
-			)
-			.addTo(map.current!);
-
-		// Ensure only 1 popup is open when clicking this marker
-		el.addEventListener("click", () => {
-			markersRef.current.forEach((m) => {
-				if (m.marker !== marker && m.marker.getPopup()?.isOpen()) {
-					m.marker.getPopup()?.remove();
-				}
-			});
-		});
-
-		markersRef.current.push({ marker, id, category });
-	};
-
 	const refreshMarkers = () => {
-		markersRef.current.forEach((m) => m.marker.remove());
-		markersRef.current = [];
+		const nextRecordsMap = new Map<string, MarkerRecord>();
+		const nextRecordsList: MarkerRecord[] = [];
 
 		// Temporary list to collect all markers before grouping
 		const collected: {
 			lngLat: [number, number];
+			iconId: string;
 			iconName: string;
 			color: string;
 			title: string;
@@ -1561,6 +1777,7 @@ export default function App() {
 			scopedData.vuviec.forEach((item) => {
 				collected.push({
 					lngLat: [item.lng, item.lat],
+					iconId: "pin-vuviec",
 					iconName: "AlertTriangle",
 					color: "#dc2626",
 					title: item.loai,
@@ -1583,6 +1800,7 @@ export default function App() {
 			scopedData.camera.forEach((item) => {
 				collected.push({
 					lngLat: [item.lng, item.lat],
+					iconId: "pin-camera",
 					iconName: "Cctv",
 					color: "#ea580c",
 					title: item.ten,
@@ -1604,6 +1822,7 @@ export default function App() {
 			scopedData.doituong.forEach((item) => {
 				collected.push({
 					lngLat: [item.lng, item.lat],
+					iconId: "pin-doituong",
 					iconName: "User",
 					color: "#0891b2",
 					title: item.hoten,
@@ -1625,6 +1844,7 @@ export default function App() {
 			scopedData.coquan.forEach((item) => {
 				collected.push({
 					lngLat: [item.lng, item.lat],
+					iconId: "pin-coquan",
 					iconName: "Building2",
 					color: "#475569",
 					title: item.ten,
@@ -1643,6 +1863,7 @@ export default function App() {
 			scopedData.cskd.forEach((item) => {
 				collected.push({
 					lngLat: [item.lng, item.lat],
+					iconId: "pin-cskd",
 					iconName: "Store",
 					color: "#be185d",
 					title: item.ten,
@@ -1664,6 +1885,7 @@ export default function App() {
 			scopedData.diemnong.forEach((item) => {
 				collected.push({
 					lngLat: [item.lng, item.lat],
+					iconId: "pin-diemnong",
 					iconName: "Flame",
 					color: "#b91c1c",
 					title: item.ten,
@@ -1694,8 +1916,15 @@ export default function App() {
 							: item.mucdo === "Cao"
 								? "#f97316"
 								: "#22c55e";
+					const iconId =
+						item.mucdo === "Rất cao"
+							? "pin-tuyenduong-high"
+							: item.mucdo === "Cao"
+								? "pin-tuyenduong-med"
+								: "pin-tuyenduong-low";
 					collected.push({
 						lngLat: [item.lng!, item.lat!],
+						iconId,
 						iconName: "MapPin",
 						color: color,
 						title: item.ten,
@@ -1724,38 +1953,73 @@ export default function App() {
 			groups[key].push(item);
 		});
 
-		// Offset coordinates for overlapping markers and render them
+		// Offset coordinates for overlapping markers and build GeoJSON FeatureCollection
+		const features: GeoJSON.Feature<GeoJSON.Point>[] = [];
 		Object.values(groups).forEach((group) => {
 			const total = group.length;
 			group.forEach((item, index) => {
 				let offsetLngLat = item.lngLat;
 				if (total > 1) {
-					// Circular offset spread
 					const angle = (2 * Math.PI * index) / total;
-					// Offset radius of 0.00012 degrees corresponds to ~12-13 meters, which is perfectly
-					// visible and separately clickable on zoom levels 15-18 while remaining at the same location.
 					const radius = 0.00012;
 					offsetLngLat = [
 						item.lngLat[0] + radius * Math.cos(angle),
 						item.lngLat[1] + radius * Math.sin(angle),
 					];
 				}
-				createMarker(
-					item.lngLat,
+				const recordKey = `${item.category}::${item.id}::${index}`;
+				const record: MarkerRecord = {
+					key: recordKey,
+					id: item.id,
+					category: item.category,
+					iconId: item.iconId,
+					iconName: item.iconName,
+					color: item.color,
+					title: item.title,
+					details: item.details,
+					originalLngLat: item.lngLat,
 					offsetLngLat,
-					item.iconName,
-					item.color,
-					item.title,
-					item.details,
-					item.id,
-					item.category,
-				);
+				};
+				nextRecordsMap.set(recordKey, record);
+				nextRecordsList.push(record);
+				features.push({
+					type: "Feature",
+					geometry: {
+						type: "Point",
+						coordinates: offsetLngLat,
+					},
+					properties: {
+						recordKey,
+						iconId: item.iconId,
+						category: item.category,
+						color: item.color,
+					},
+				});
 			});
 		});
+
+		markerRecordsRef.current = nextRecordsMap;
+		markerRecordsListRef.current = nextRecordsList;
+		const featureCollection: GeoJSON.FeatureCollection = {
+			type: "FeatureCollection",
+			features,
+		};
+		latestMarkersGeoJsonRef.current = featureCollection;
+
+		if (map.current && map.current.isStyleLoaded()) {
+			ensureMarkerLayers(map.current);
+			const source = map.current.getSource(MARKERS_SOURCE_ID) as
+				| maplibregl.GeoJSONSource
+				| undefined;
+			if (source) {
+				source.setData(featureCollection);
+			}
+		}
 	};
 
 	// CRUD Actions
-	const handleAdd = () => {
+	const handleAdd = (submittedFormData?: any) => {
+		const formData = submittedFormData ?? formDataRef.current;
 		if (!canAccessCategory(formData.category)) {
 			alert("Tài khoản của bạn không được phân quyền thao tác trên danh mục này.");
 			return;
@@ -1907,11 +2171,14 @@ export default function App() {
 		if (formData.category === "vuviec-list") newData.vuviec = [...data.vuviec, newItem];
 		else if (formData.category === "xa-list") newData.xaphuong = [...data.xaphuong, newItem];
 		else if (formData.category === "camera-list") newData.camera = [...data.camera, newItem];
-		else if (formData.category === "doituong-list") newData.doituong = [...data.doituong, newItem];
+		else if (formData.category === "doituong-list")
+			newData.doituong = [...data.doituong, newItem];
 		else if (formData.category === "coquan-list") newData.coquan = [...data.coquan, newItem];
 		else if (formData.category === "cskd-list") newData.cskd = [...data.cskd, newItem];
-		else if (formData.category === "diemnong-list") newData.diemnong = [...data.diemnong, newItem];
-		else if (formData.category === "tuyenduong-list") newData.tuyenduong = [...data.tuyenduong, newItem];
+		else if (formData.category === "diemnong-list")
+			newData.diemnong = [...data.diemnong, newItem];
+		else if (formData.category === "tuyenduong-list")
+			newData.tuyenduong = [...data.tuyenduong, newItem];
 
 		saveOfflineData(newData);
 		const catName = getCategoryDisplayName(formData.category);
@@ -2126,7 +2393,7 @@ export default function App() {
 				message: `Xem chi tiết hồ sơ ${getCategoryDisplayName(category)}: "${viewedTitle}"`,
 			});
 
-			const markerObj = markersRef.current.find((m) => {
+			const markerObj = markerRecordsListRef.current.find((m) => {
 				if (m.category !== category) return false;
 				const mid = String(m.id).trim().toLowerCase();
 				const fid = foundItem.id ? String(foundItem.id).trim().toLowerCase() : "";
@@ -2146,42 +2413,19 @@ export default function App() {
 				);
 			});
 
-			/*
-      // @ts-ignore
-      if (window.ipcRenderer) {
-        // @ts-ignore
-        window.ipcRenderer.send('db:log-debug', {
-          msg: 'handleViewDetails called',
-          id,
-          category,
-          foundItem: { id: foundItem.id, loai: foundItem.loai },
-          markers: markersRef.current.map(m => ({ id: m.id, category: m.category })),
-          hasMarkerObj: !!markerObj
-        });
-      }
-      */
-
 			if (markerObj) {
 				flyTo(
-					foundItem.lng || (foundItem.coordinates?.[0]?.[0] ?? 0),
-					foundItem.lat || (foundItem.coordinates?.[0]?.[1] ?? 0),
-					15,
+					markerObj.offsetLngLat[0] ||
+						foundItem.lng ||
+						(foundItem.coordinates?.[0]?.[0] ?? 0),
+					markerObj.offsetLngLat[1] ||
+						foundItem.lat ||
+						(foundItem.coordinates?.[0]?.[1] ?? 0),
+					16.5,
 				);
 
-				// Close all popups on the map
-				markersRef.current.forEach((m) => {
-					const popup = m.marker.getPopup();
-					if (popup && popup.isOpen()) {
-						popup.remove();
-					}
-				});
-
-				// Open the target popup explicitly and safely using marker togglePopup
 				setTimeout(() => {
-					const popup = markerObj.marker.getPopup();
-					if (popup && !popup.isOpen()) {
-						markerObj.marker.togglePopup();
-					}
+					openMarkerPopup(markerObj);
 				}, 200);
 			} else {
 				const lng = foundItem.lng || foundItem.coordinates?.[0]?.[0];
@@ -2646,13 +2890,34 @@ export default function App() {
 	};
 
 	const handleItemHover = (id: string | number, category: string, isHovering: boolean) => {
-		const found = markersRef.current.find((m) => m.id === id && m.category === category);
-		if (found) {
-			const inner = found.marker.getElement().querySelector(".marker-inner") as HTMLElement;
-			if (inner) {
-				inner.style.transform = isHovering ? "scale(1.15) translateY(-6px)" : "";
+		if (map.current) {
+			const hoverSource = map.current.getSource(HOVER_SOURCE_ID) as
+				| maplibregl.GeoJSONSource
+				| undefined;
+			if (hoverSource) {
+				if (isHovering) {
+					const found = markerRecordsListRef.current.find(
+						(m) => m.id === id && m.category === category,
+					);
+					hoverSource.setData({
+						type: "FeatureCollection",
+						features: found
+							? [
+									{
+										type: "Feature",
+										geometry: {
+											type: "Point",
+											coordinates: found.offsetLngLat,
+										},
+										properties: { color: found.color },
+									},
+								]
+							: [],
+					});
+				} else {
+					hoverSource.setData({ type: "FeatureCollection", features: [] });
+				}
 			}
-			found.marker.getElement().style.zIndex = isHovering ? "50" : "";
 		}
 
 		// Handle Mapbox drawn layers (Lines and Polygons)
@@ -2674,32 +2939,24 @@ export default function App() {
 	};
 
 	const handleItemClick = (item: any) => {
-		flyTo(item.lng, item.lat, 15);
 		const itemId = item.id || item.label;
-
-		// Close all other popups first
-		markersRef.current.forEach((m) => {
-			const isTarget = m.id === itemId && m.category === item.category;
-			if (!isTarget && m.marker.getPopup()?.isOpen()) {
-				m.marker.getPopup()?.remove();
-			}
-		});
-
-		const found = markersRef.current.find(
+		const found = markerRecordsListRef.current.find(
 			(m) => m.id === itemId && m.category === item.category,
 		);
 		if (found) {
-			const popup = found.marker.getPopup();
-			if (popup && !popup.isOpen()) {
-				found.marker.togglePopup();
-			}
+			flyTo(found.offsetLngLat[0], found.offsetLngLat[1], 16.5);
+			openMarkerPopup(found);
+		} else {
+			flyTo(item.lng, item.lat, 16.5);
 		}
 	};
 
 	const activeMenuObj = data.menu.find((m) => m.id === activeMenu);
 	const activeListData = activeMenuObj ? getFilteredData(activeMenuObj.target) : [];
 	const filteredActiveList = activeListData.filter((item) =>
-		String(item.label ?? "").toLowerCase().includes(String(searchQuery ?? "").toLowerCase()),
+		String(item.label ?? "")
+			.toLowerCase()
+			.includes(String(searchQuery ?? "").toLowerCase()),
 	);
 
 	const panToHomeCenter = () => {
@@ -2920,52 +3177,54 @@ export default function App() {
 				onBulkDelete={handleBulkDelete}
 			/>
 
-			<StatsDashboardModal
-				show={showStatsModal}
-				onClose={() => setShowStatsModal(false)}
-				data={scopedData}
-				onSelectCategory={(category) => {
-					setActiveMenu(category);
-					setShowCatalogModal(true);
-					setShowStatsModal(false);
-				}}
-				onSelectItem={(item) => {
-					setShowStatsModal(false);
+			{showStatsModal && (
+				<StatsDashboardModal
+					show={showStatsModal}
+					onClose={() => setShowStatsModal(false)}
+					data={scopedData}
+					onSelectCategory={(category) => {
+						setActiveMenu(category);
+						setShowCatalogModal(true);
+						setShowStatsModal(false);
+					}}
+					onSelectItem={(item) => {
+						setShowStatsModal(false);
 
-					let lookupId = "";
-					if (item.category === "vuviec-list") {
-						lookupId = item.id || item.loai;
-					} else if (item.category === "xa-list") {
-						lookupId = item.ten_xa;
-					} else if (item.category === "camera-list") {
-						lookupId = item.id || item.ten;
-					} else if (item.category === "doituong-list") {
-						lookupId = item.id || item.hoten;
-					} else if (item.category === "coquan-list") {
-						lookupId = item.ten;
-					} else if (item.category === "cskd-list") {
-						lookupId = item.ten;
-					} else if (item.category === "diemnong-list") {
-						lookupId = item.id || item.ten;
-					} else if (item.category === "tuyenduong-list") {
-						lookupId = item.id || item.ten;
-					} else {
-						lookupId = item.id || item.loai || item.ten || item.hoten;
-					}
+						let lookupId = "";
+						if (item.category === "vuviec-list") {
+							lookupId = item.id || item.loai;
+						} else if (item.category === "xa-list") {
+							lookupId = item.ten_xa;
+						} else if (item.category === "camera-list") {
+							lookupId = item.id || item.ten;
+						} else if (item.category === "doituong-list") {
+							lookupId = item.id || item.hoten;
+						} else if (item.category === "coquan-list") {
+							lookupId = item.ten;
+						} else if (item.category === "cskd-list") {
+							lookupId = item.ten;
+						} else if (item.category === "diemnong-list") {
+							lookupId = item.id || item.ten;
+						} else if (item.category === "tuyenduong-list") {
+							lookupId = item.id || item.ten;
+						} else {
+							lookupId = item.id || item.loai || item.ten || item.hoten;
+						}
 
-					const isHidden = hiddenLayers.includes(item.category);
-					if (isHidden) {
-						setHiddenLayers((prev) => prev.filter((l) => l !== item.category));
-					}
+						const isHidden = hiddenLayers.includes(item.category);
+						if (isHidden) {
+							setHiddenLayers((prev) => prev.filter((l) => l !== item.category));
+						}
 
-					setTimeout(
-						() => {
-							handleViewDetails(lookupId, item.category);
-						},
-						isHidden ? 350 : 80,
-					);
-				}}
-			/>
+						setTimeout(
+							() => {
+								handleViewDetails(lookupId, item.category);
+							},
+							isHidden ? 350 : 80,
+						);
+					}}
+				/>
+			)}
 
 			<EditIncidentModal
 				editData={editIncidentData}

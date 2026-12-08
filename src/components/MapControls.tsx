@@ -21,7 +21,7 @@ export default function MapControls({
 		<div className="absolute bottom-4 right-4 z-[950] flex flex-wrap items-center justify-end gap-2 select-none">
 			{/* Cụm điều hướng vùng địa lý có chữ Tiếng Việt rõ ràng */}
 			{(onFitWard || onFitProvince || onToggleBoundary) && (
-				<div className="flex items-center bg-white/95 backdrop-blur-xl rounded-2xl shadow-lg border border-slate-200/90 p-1 gap-1">
+				<div className="flex items-center bg-white rounded-2xl shadow-lg border border-slate-200/90 p-1 gap-1">
 					{onFitWard && (
 						<button
 							type="button"
@@ -68,7 +68,7 @@ export default function MapControls({
 			)}
 
 			{/* Cụm Thu nhỏ / Phóng to */}
-			<div className="flex items-center bg-white/95 backdrop-blur-xl rounded-2xl shadow-lg border border-slate-200/90 p-1">
+			<div className="flex items-center bg-white rounded-2xl shadow-lg border border-slate-200/90 p-1">
 				<button
 					type="button"
 					onClick={zoomOut}

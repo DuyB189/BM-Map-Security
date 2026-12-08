@@ -949,13 +949,13 @@ export default function DataCatalogModal({
 	};
 
 	return (
-		<div className="fixed inset-0 bg-slate-950/45 backdrop-blur-sm z-[1600] flex items-center justify-center p-2 sm:p-4">
+		<div className="fixed inset-0 bg-slate-950/60 z-[1600] flex items-center justify-center p-2 sm:p-4">
 			<motion.div
 				initial={{ opacity: 0, scale: 0.97, y: 12 }}
 				animate={{ opacity: 1, scale: 1, y: 0 }}
 				exit={{ opacity: 0, scale: 0.97, y: 12 }}
 				transition={{ duration: 0.18 }}
-				className="bg-white/95 backdrop-blur-xl rounded-[28px] w-[96vw] max-w-[1680px] h-[94vh] shadow-2xl border border-slate-200/90 flex flex-col overflow-hidden relative">
+				className="bg-white rounded-[28px] w-[96vw] max-w-[1680px] h-[94vh] shadow-2xl border border-slate-200/90 flex flex-col overflow-hidden relative">
 				{/* TOP WORKSPACE HEADER */}
 				<div className="px-6 py-4 bg-white border-b border-slate-100 flex flex-wrap items-center justify-between gap-4 shrink-0">
 					<div className="flex items-center gap-3.5">

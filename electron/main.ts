@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, dialog, protocol, safeStorage, nativeImage } from "electron";
+import { app, BrowserWindow, ipcMain, dialog, protocol, safeStorage, nativeImage, session } from "electron";
 import path from "path";
 import { fileURLToPath } from "url";
 import fs from "fs";
@@ -50,6 +50,17 @@ let win: BrowserWindow | null;
 
 // Đặt tên hiển thị chuẩn cho toàn bộ hộp thoại thông báo & thanh tác vụ (không hiển thị tên "Electron")
 app.setName("Bản đồ An ninh Trật tự");
+
+// KHÓA CỨNG 100% NGOẠI TUYẾN (AIR-GAP): Tắt toàn bộ kết nối mạng nền mặc định của nhân Chromium
+app.commandLine.appendSwitch("disable-background-networking");
+app.commandLine.appendSwitch("disable-component-update");
+app.commandLine.appendSwitch("disable-domain-reliability");
+app.commandLine.appendSwitch("disable-sync");
+app.commandLine.appendSwitch("no-pings");
+app.commandLine.appendSwitch(
+	"disable-features",
+	"MediaRouter,OptimizationHints,AutofillServerCommunication,CertificateTransparencyComponentUpdater,Translate",
+);
 
 const getAppIconImage = () => {
 	const squareIconPath = path.join(process.env.VITE_PUBLIC || "", "app-icon.png");
@@ -103,6 +114,13 @@ async function createWindow() {
 	if (VITE_DEV_SERVER_URL) {
 		win.loadURL(VITE_DEV_SERVER_URL);
 	} else {
+		// Chặn tuyệt đối mở cửa sổ ngoài hoặc điều hướng sang URL mạng bên ngoài
+		win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+		win.webContents.on("will-navigate", (event, url) => {
+			if (!url.startsWith("file://")) {
+				event.preventDefault();
+			}
+		});
 		// win.loadFile('dist/index.html')
 		win.loadFile(path.join(RENDERER_DIST, "index.html"));
 	}
@@ -2562,6 +2580,24 @@ app.on("before-quit", () => {
 
 app.whenReady().then(() => {
 	if (!gotSingleInstanceLock) return;
+
+	// KHÓA CỨNG 100% NGOẠI TUYẾN: Chặn tuyệt đối mọi request ra mạng (http/https/ws/wss/ftp...) trên bản đóng gói
+	if (!VITE_DEV_SERVER_URL) {
+		const ALLOWED_LOCAL_PROTOCOLS = ["file:", "mbtiles:", "data:", "blob:", "devtools:"];
+		session.defaultSession.webRequest.onBeforeRequest((details, callback) => {
+			try {
+				const parsed = new URL(details.url);
+				if (ALLOWED_LOCAL_PROTOCOLS.includes(parsed.protocol)) {
+					callback({ cancel: false });
+					return;
+				}
+			} catch {
+				// Invalid URL -> block
+			}
+			callback({ cancel: true });
+		});
+	}
+
 	ensureGisDbOpen();
 	setupMbtilesFile();
 	registerMbtilesProtocol();

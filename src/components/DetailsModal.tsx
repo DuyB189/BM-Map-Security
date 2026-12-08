@@ -32,7 +32,7 @@ export default function DetailsModal({
 					exit={{ x: 400, opacity: 0 }}
 					transition={{ type: "spring", damping: 25, stiffness: 200 }}
 					style={{ height: "calc(100vh - 154px)" }}
-					className="absolute top-[86px] right-4 w-96 bg-white/95 backdrop-blur-xl border border-slate-200/90 z-[920] flex flex-col shadow-xl rounded-2xl overflow-hidden">
+					className="absolute top-[86px] right-4 w-96 bg-white border border-slate-200/90 z-[920] flex flex-col shadow-xl rounded-2xl overflow-hidden">
 					<div className="flex-1 min-h-0 overflow-hidden">
 						<DetailsRenderer
 							details={details}

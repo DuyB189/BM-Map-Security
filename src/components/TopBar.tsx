@@ -85,7 +85,7 @@ export default function TopBar({
 	return (
 		<>
 			{/* THANH ĐIỀU KHIỂN CHÍNH ĐỒNG BỘ TRÊN CÙNG */}
-			<header className="absolute top-3 left-4 right-4 h-16 bg-white/95 backdrop-blur-xl rounded-2xl z-[1000] flex items-center justify-between px-3.5 sm:px-5 shadow-lg border border-slate-200/90 select-none gap-3">
+			<header className="absolute top-3 left-4 right-4 h-16 bg-white rounded-2xl z-[1000] flex items-center justify-between px-3.5 sm:px-5 shadow-lg border border-slate-200/90 select-none gap-3">
 				{/* Cụm Trái: Nút Ẩn/Hiện Danh Mục + Quốc huy/Biểu trưng + Tên Hệ Thống */}
 				<div className="flex items-center gap-3 min-w-0">
 					<button
@@ -211,7 +211,7 @@ export default function TopBar({
 				{showSettings && (
 					<div
 						onClick={() => setShowSettings(false)}
-						className="fixed inset-0 bg-slate-950/45 backdrop-blur-sm z-[2100] flex items-center justify-center p-4 sm:p-6">
+						className="fixed inset-0 bg-slate-950/60 z-[2100] flex items-center justify-center p-4 sm:p-6">
 						<motion.div
 							initial={{ opacity: 0, scale: 0.95, y: 12 }}
 							animate={{ opacity: 1, scale: 1, y: 0 }}

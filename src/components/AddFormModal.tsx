@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { X, MapPin, Check } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { GISMenu } from '../types';
@@ -12,7 +13,7 @@ interface AddFormModalProps {
   selectedCoords: [number, number] | null;
   setSelectedCoords?: (val: [number, number] | null) => void;
   onPickOnMap?: () => void;
-  handleAdd: () => void;
+  handleAdd: (submittedFormData?: any) => void;
   routeCoordinates?: [number, number][];
   setRouteCoordinates?: (val: any) => void;
   doituongList: any[];
@@ -34,10 +35,18 @@ export default function AddFormModal({
   doituongList,
   onAddNewDoiTuong
 }: AddFormModalProps) {
-  const isRouteMode = formData.category === 'tuyenduong-list';
+  const [localFormData, setLocalFormData] = useState<any>(formData);
+
+  useEffect(() => {
+    if (showForm) {
+      setLocalFormData(formData);
+    }
+  }, [showForm]);
+
+  const isRouteMode = localFormData.category === 'tuyenduong-list';
 
   const handleCloseModal = () => {
-    setFormData({
+    const emptyData = {
       title: '',
       category: 'vuviec-list',
       description: '',
@@ -74,7 +83,9 @@ export default function AddFormModal({
       quan_ly_sdt: '',
       quan_ly_diachi: '',
       suspectIds: [],
-    });
+    };
+    setLocalFormData(emptyData);
+    setFormData(emptyData);
     if (setRouteCoordinates) setRouteCoordinates([]);
     if (setSelectedCoords) setSelectedCoords(null);
     setShowForm(false);
@@ -85,7 +96,7 @@ export default function AddFormModal({
       {showForm && (
         <div className={isRouteMode 
           ? "fixed inset-0 z-[1000] pointer-events-none flex items-start justify-start pt-[86px] pl-4 pr-4 pb-4" 
-          : "fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[2000] flex items-center justify-center p-6"
+          : "fixed inset-0 bg-slate-900/55 z-[2000] flex items-center justify-center p-6"
         }>
           <motion.div 
             initial={isRouteMode ? { x: -400, opacity: 0 } : { scale: 0.9, opacity: 0 }}
@@ -114,7 +125,7 @@ export default function AddFormModal({
                   <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest pl-1">Phân loại dữ liệu</label>
                   <select 
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm text-slate-700 outline-none focus:ring-2 focus:ring-sky-500/20 animate-none"
-                    value={formData.category}
+                    value={localFormData.category}
                     onChange={(e) => {
                       const cat = e.target.value;
                       let defaultStatus = 'Đang hoạt động';
@@ -123,7 +134,9 @@ export default function AddFormModal({
                       } else if (cat === 'vuviec-list') {
                         defaultStatus = 'Mới';
                       }
-                      setFormData({...formData, category: cat, title: '', description: '', loai: '', thoigian: '', ketqua: '', groupId: '', trangthai: defaultStatus});
+                      const next = {...localFormData, category: cat, title: '', description: '', loai: '', thoigian: '', ketqua: '', groupId: '', trangthai: defaultStatus};
+                      setLocalFormData(next);
+                      setFormData(next);
                     }}
                   >
                     {menu.map(m => <option key={m.id} value={m.target}>{m.title}</option>)}
@@ -132,23 +145,23 @@ export default function AddFormModal({
 
                 <div className="space-y-1.5">
                   <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest pl-1">
-                    {formData.category === 'vuviec-list' ? 'Tên vụ việc' : 
-                     formData.category === 'doituong-list' ? 'Họ và tên' : 
-                     formData.category === 'camera-list' ? 'Tên camera' : 
-                     formData.category === 'tuyenduong-list' ? 'Tên tuyến đường' : 'Tên đối tượng hiển thị'}
+                    {localFormData.category === 'vuviec-list' ? 'Tên vụ việc' : 
+                     localFormData.category === 'doituong-list' ? 'Họ và tên' : 
+                     localFormData.category === 'camera-list' ? 'Tên camera' : 
+                     localFormData.category === 'tuyenduong-list' ? 'Tên tuyến đường' : 'Tên đối tượng hiển thị'}
                   </label>
                   <input 
                     type="text" 
                     placeholder="Nhập tên..."
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm text-slate-700 outline-none focus:ring-2 focus:ring-sky-500/20"
-                    value={formData.title}
-                    onChange={(e) => setFormData({...formData, title: e.target.value})}
+                    value={localFormData.title}
+                    onChange={(e) => setLocalFormData({...localFormData, title: e.target.value})}
                   />
                 </div>
 
                 <FormRenderer 
-                  formData={formData} 
-                  setFormData={setFormData} 
+                  formData={localFormData} 
+                  setFormData={setLocalFormData} 
                   routeCoordinates={routeCoordinates} 
                   setRouteCoordinates={setRouteCoordinates} 
                   doituongList={doituongList}
@@ -167,7 +180,10 @@ export default function AddFormModal({
                     {onPickOnMap && (
                       <button
                         type="button"
-                        onClick={onPickOnMap}
+                        onClick={() => {
+                          setFormData(localFormData);
+                          onPickOnMap();
+                        }}
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-bold shadow-xs transition-colors cursor-pointer"
                       >
                         <MapPin className="w-3.5 h-3.5" />
@@ -238,9 +254,9 @@ export default function AddFormModal({
               )}
 
               <button 
-                onClick={handleAdd}
+                onClick={() => handleAdd(localFormData)}
                 disabled={
-                  !formData.title ||
+                  !localFormData.title ||
                   (isRouteMode
                     ? !routeCoordinates || routeCoordinates.length < 2
                     : !selectedCoords || !Number.isFinite(selectedCoords[0]) || !Number.isFinite(selectedCoords[1]))
