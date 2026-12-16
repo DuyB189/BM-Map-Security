@@ -3,6 +3,7 @@ import { X, Check, Search, Plus, UserPlus, AlertCircle } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { getLocalDateTimeStr } from '../../../utils/dateUtils';
 import VietnameseDatePicker from '../../VietnameseDatePicker';
+import MiniMapPreview from '../../MiniMapPreview';
 
 interface EditIncidentModalProps {
   editData: any | null;
@@ -123,7 +124,7 @@ export default function EditIncidentModal({
           initial={{ scale: 0.9, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
           exit={{ scale: 0.9, opacity: 0 }}
-          className="bg-white rounded-3xl w-full max-w-2xl shadow-2xl overflow-hidden max-h-[95vh] flex flex-col"
+          className="bg-white rounded-3xl w-[95vw] max-w-6xl shadow-2xl overflow-hidden max-h-[92vh] flex flex-col"
         >
           <div className="p-6 border-b border-slate-100 flex items-center justify-between bg-slate-50">
             <div>
@@ -131,8 +132,8 @@ export default function EditIncidentModal({
             </div>
             <button onClick={() => setEditData(null)} className="text-slate-400 hover:text-slate-600 p-2"><X className="w-5 h-5" /></button>
           </div>
-          <div className="p-6 overflow-y-auto custom-scrollbar flex-1">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mb-5">
+          <div className="flex flex-col lg:flex-row flex-1 min-h-0 overflow-hidden">
+            <div className="flex-1 overflow-y-auto custom-scrollbar p-5 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 content-start">
               <div className="space-y-1.5">
                 <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest pl-1">Tên vụ việc</label>
                 <input
@@ -151,7 +152,7 @@ export default function EditIncidentModal({
                   title="Thời gian xảy ra"
                 />
               </div>
-              <div className="space-y-1.5 md:col-span-2">
+              <div className="space-y-1.5 md:col-span-2 xl:col-span-3">
                 <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest pl-1">Ghi chú & Mô tả</label>
                 <textarea
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm text-slate-700 outline-none focus:ring-2 focus:ring-sky-500/20 h-20 resize-none"
@@ -159,7 +160,7 @@ export default function EditIncidentModal({
                   onChange={(e) => setEditData({ ...editData, mota: e.target.value })}
                 ></textarea>
               </div>
-              <div className="space-y-1.5 md:col-span-2">
+              <div className="space-y-1.5 md:col-span-2 xl:col-span-3">
                 <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest pl-1">Địa chỉ vụ việc</label>
                 <input
                   type="text"
@@ -191,7 +192,7 @@ export default function EditIncidentModal({
                   onChange={(e) => setEditData({ ...editData, ketqua: e.target.value })}
                 />
               </div>
-              <div className="space-y-1.5 md:col-span-2">
+              <div className="space-y-1.5 md:col-span-2 xl:col-span-3">
                 <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest pl-1">Nhóm vụ việc / Liên kết hồ sơ</label>
                 <input
                   type="text"
@@ -203,7 +204,7 @@ export default function EditIncidentModal({
               </div>
 
               {/* SUSPECT LINKAGE SECTION */}
-              <div className="space-y-2 md:col-span-2 border-t border-slate-100 pt-4">
+              <div className="space-y-2 md:col-span-2 xl:col-span-3 border-t border-slate-100 pt-4">
                 <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest pl-1">Đối tượng tình nghi liên quan</label>
 
                 {/* Selected suspect list */}
@@ -332,7 +333,7 @@ export default function EditIncidentModal({
                         </select>
                       </div>
 
-                      <div className="space-y-1 md:col-span-2">
+                      <div className="space-y-1 md:col-span-2 xl:col-span-3">
                         <label className="text-[9px] font-bold text-slate-400 uppercase tracking-wider pl-1">Địa chỉ</label>
                         <input
                           type="text"
@@ -343,7 +344,7 @@ export default function EditIncidentModal({
                         />
                       </div>
 
-                      <div className="space-y-1 md:col-span-2">
+                      <div className="space-y-1 md:col-span-2 xl:col-span-3">
                         <label className="text-[9px] font-bold text-slate-400 uppercase tracking-wider pl-1">Mô tả hành vi & Đặc điểm</label>
                         <textarea
                           placeholder="Nhập mô tả nhận dạng..."
@@ -366,16 +367,27 @@ export default function EditIncidentModal({
                 )}
               </div>
 
-              {/* Coordinate Edit Section */}
-              <div className="space-y-3 border-t border-slate-100 pt-4 pb-2 md:col-span-2">
-                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest pl-1">Tọa độ GIS hiện trường</label>
-                <div className="grid grid-cols-2 gap-3">
+            </div>
+
+            {/* Coordinate Edit & MiniMap Column */}
+            <div className="w-full lg:w-[340px] xl:w-[380px] shrink-0 border-t lg:border-t-0 lg:border-l border-slate-100 bg-slate-50/70 p-4 flex flex-col gap-3 overflow-y-auto custom-scrollbar">
+              <MiniMapPreview
+                lng={editData.lng}
+                lat={editData.lat}
+                accentColor="#dc2626"
+                onCoordsChange={(lng, lat) => setEditData({ ...editData, lng, lat })}
+                onPickOnBigMap={onPickLocationOnMap ? () => onPickLocationOnMap('vuviec-list', editData) : undefined}
+                pickButtonLabel="Chọn lại trên bản đồ lớn"
+              />
+              <div className="bg-white p-3.5 rounded-2xl border border-slate-200/80 space-y-2.5">
+                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest pl-1 block">Tọa độ GIS hiện trường</label>
+                <div className="grid grid-cols-2 gap-2.5">
                   <div className="space-y-1">
                     <label className="text-[9px] font-bold text-slate-400 uppercase pl-1">Kinh độ (Lng)</label>
                     <input
                       type="number"
                       step="0.000001"
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs text-slate-700 outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all"
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2 text-xs text-slate-700 font-mono outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all"
                       value={editData.lng || ''}
                       onChange={(e) => setEditData({ ...editData, lng: parseFloat(e.target.value) || 0 })}
                     />
@@ -385,7 +397,7 @@ export default function EditIncidentModal({
                     <input
                       type="number"
                       step="0.000001"
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs text-slate-700 outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all"
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2 text-xs text-slate-700 font-mono outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all"
                       value={editData.lat || ''}
                       onChange={(e) => setEditData({ ...editData, lat: parseFloat(e.target.value) || 0 })}
                     />
@@ -395,19 +407,28 @@ export default function EditIncidentModal({
                   <button
                     type="button"
                     onClick={() => onPickLocationOnMap('vuviec-list', editData)}
-                    className="w-full bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-700 font-bold py-2.5 rounded-xl text-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                    className="w-full bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-700 font-bold py-2 rounded-xl text-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     Chọn lại vị trí trên bản đồ
                   </button>
                 )}
               </div>
             </div>
+          </div>
 
+          <div className="px-6 py-3.5 border-t border-slate-100 bg-slate-50 flex items-center justify-end gap-3 shrink-0">
+            <button
+              type="button"
+              onClick={() => setEditData(null)}
+              className="px-4 py-2.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-slate-600 font-bold text-xs transition-colors cursor-pointer"
+            >
+              Hủy
+            </button>
             <button
               onClick={() => handleSave(editData)}
-              className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-4 rounded-2xl shadow-lg shadow-emerald-100 transition-all flex items-center justify-center gap-2"
+              className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-md shadow-emerald-100 transition-all flex items-center justify-center gap-2 cursor-pointer"
             >
-              <Check className="w-5 h-5" /> Lưu cập nhật
+              <Check className="w-4 h-4" /> Lưu cập nhật
             </button>
           </div>
         </motion.div>

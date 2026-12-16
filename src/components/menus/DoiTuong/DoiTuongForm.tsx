@@ -79,7 +79,7 @@ export default function DoiTuongForm({ formData, setFormData }: Props) {
 	return (
 		<>
 			{/* Ảnh chân dung / nhận dạng đối tượng */}
-			<div className="space-y-2 md:col-span-2 bg-cyan-50/40 border border-cyan-100 rounded-2xl p-4">
+			<div className="space-y-2 md:col-span-2 xl:col-span-3 bg-cyan-50/40 border border-cyan-100 rounded-2xl p-4">
 				<label className="text-[10px] font-bold text-cyan-700 uppercase tracking-widest flex items-center gap-1.5">
 					<Camera className="w-3.5 h-3.5" />
 					Hình ảnh nhận dạng đối tượng
@@ -161,7 +161,7 @@ export default function DoiTuongForm({ formData, setFormData }: Props) {
 			</div>
 
 			{/* Gắn nhiều nhãn phân loại */}
-			<div className="space-y-2 md:col-span-2">
+			<div className="space-y-2 md:col-span-2 xl:col-span-3">
 				<label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest pl-1 flex items-center gap-1.5">
 					<Tag className="w-3 h-3 text-cyan-500" />
 					Gắn nhãn theo dõi (có thể chọn nhiều nhóm)
@@ -200,7 +200,7 @@ export default function DoiTuongForm({ formData, setFormData }: Props) {
 				/>
 			</div>
 
-			<div className="space-y-1.5 md:col-span-2">
+			<div className="space-y-1.5 md:col-span-2 xl:col-span-3">
 				<label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest pl-1">
 					Địa chỉ thường trú / Nơi ở hiện tại
 				</label>
@@ -213,7 +213,7 @@ export default function DoiTuongForm({ formData, setFormData }: Props) {
 				/>
 			</div>
 
-			<div className="space-y-1.5 md:col-span-2">
+			<div className="space-y-1.5 md:col-span-2 xl:col-span-3">
 				<label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest pl-1">
 					Đặc điểm nhận dạng & Ghi chú
 				</label>
@@ -227,7 +227,7 @@ export default function DoiTuongForm({ formData, setFormData }: Props) {
 			</div>
 
 			{/* Lịch sử hoạt động / Tiền án / Tiền sự có cấu trúc */}
-			<div className="space-y-3 md:col-span-2 border-t border-slate-100 pt-4">
+			<div className="space-y-3 md:col-span-2 xl:col-span-3 border-t border-slate-100 pt-4">
 				<label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest pl-1 flex items-center gap-1.5">
 					<History className="w-3.5 h-3.5 text-cyan-600" />
 					Tiền án, tiền sự & Lịch sử hoạt động ({activityLogs.length})

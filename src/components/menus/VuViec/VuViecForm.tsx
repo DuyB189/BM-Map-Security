@@ -92,7 +92,7 @@ export default function VuViecForm({ formData, setFormData, doituongList, onAddN
   };
 
   return (
-    <div className="space-y-4 md:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-4">
+    <div className="space-y-4 md:col-span-2 xl:col-span-3 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
       
       <div className="space-y-1.5">
         <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest pl-1">Thời gian xảy ra</label>
@@ -123,7 +123,7 @@ export default function VuViecForm({ formData, setFormData, doituongList, onAddN
         <input type="text" placeholder="VD: GRP-001" className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm text-slate-700 outline-none" value={formData.groupId || ''} onChange={(e) => setFormData({...formData, groupId: e.target.value})} />
       </div>
 
-      <div className="space-y-1.5 md:col-span-2">
+      <div className="space-y-1.5 md:col-span-2 xl:col-span-3">
         <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest pl-1">Địa chỉ vụ việc</label>
         <input 
           type="text" 
@@ -135,7 +135,7 @@ export default function VuViecForm({ formData, setFormData, doituongList, onAddN
       </div>
 
       {/* SUSPECT LINKAGE SECTION */}
-      <div className="space-y-2 md:col-span-2 border-t border-slate-100 pt-4">
+      <div className="space-y-2 md:col-span-2 xl:col-span-3 border-t border-slate-100 pt-4">
         <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest pl-1">Đối tượng tình nghi liên quan</label>
         
         {/* Selected suspect list */}
@@ -264,7 +264,7 @@ export default function VuViecForm({ formData, setFormData, doituongList, onAddN
                 </select>
               </div>
 
-              <div className="space-y-1 md:col-span-2">
+              <div className="space-y-1 md:col-span-2 xl:col-span-3">
                 <label className="text-[9px] font-bold text-slate-400 uppercase tracking-wider pl-1">Địa chỉ</label>
                 <input 
                   type="text" 
@@ -275,7 +275,7 @@ export default function VuViecForm({ formData, setFormData, doituongList, onAddN
                 />
               </div>
 
-              <div className="space-y-1 md:col-span-2">
+              <div className="space-y-1 md:col-span-2 xl:col-span-3">
                 <label className="text-[9px] font-bold text-slate-400 uppercase tracking-wider pl-1">Mô tả hành vi & Đặc điểm</label>
                 <textarea 
                   placeholder="Nhập mô tả nhận dạng..."
@@ -298,7 +298,7 @@ export default function VuViecForm({ formData, setFormData, doituongList, onAddN
         )}
       </div>
 
-      <div className="space-y-1.5 md:col-span-2">
+      <div className="space-y-1.5 md:col-span-2 xl:col-span-3">
         <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest pl-1">Ghi chú & mô tả</label>
         <textarea className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm text-slate-700 outline-none h-20" value={formData.description || ''} onChange={(e) => setFormData({...formData, description: e.target.value})}></textarea>
       </div>

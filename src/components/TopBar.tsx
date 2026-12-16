@@ -29,6 +29,8 @@ interface TopBarProps {
 	setIsAdding: (val: boolean) => void;
 	setSelectedCoords: (val: [number, number] | null) => void;
 	setShowForm?: (val: boolean) => void;
+	onStartAddFlow?: () => void;
+	addingCategoryLabel?: string;
 	totalRecordsCount?: number;
 	onOpenCatalog: () => void;
 	onOpenStats: () => void;
@@ -53,6 +55,8 @@ export default function TopBar({
 	setIsAdding,
 	setSelectedCoords,
 	setShowForm,
+	onStartAddFlow,
+	addingCategoryLabel,
 	totalRecordsCount = 0,
 	onOpenCatalog,
 	onOpenStats,
@@ -149,8 +153,15 @@ export default function TopBar({
 					<button
 						type="button"
 						onClick={() => {
-							setIsAdding(!isAdding);
-							setSelectedCoords(null);
+							if (isAdding) {
+								setIsAdding(false);
+								setSelectedCoords(null);
+							} else if (onStartAddFlow) {
+								onStartAddFlow();
+							} else {
+								setIsAdding(true);
+								setSelectedCoords(null);
+							}
 						}}
 						className={`h-8 lg:h-9 xl:h-10 px-2.5 lg:px-3 xl:px-3.5 rounded-lg lg:rounded-xl text-xs xl:text-[13px] font-bold flex items-center gap-1.5 border transition-all cursor-pointer whitespace-nowrap ${
 							isAdding
@@ -446,7 +457,11 @@ export default function TopBar({
 							<div className="w-8 h-8 rounded-xl bg-sky-100 text-sky-600 flex items-center justify-center shrink-0">
 								<MapIcon className="w-4 h-4" />
 							</div>
-							<span>Nhấp chuột vào vị trí cần đánh dấu trên bản đồ để thêm mới</span>
+							<span>
+								{addingCategoryLabel
+									? `Nhấp chuột vào bản đồ để chọn tọa độ cho: ${addingCategoryLabel}`
+									: "Nhấp chuột vào vị trí cần đánh dấu trên bản đồ để thêm mới"}
+							</span>
 						</div>
 						{setShowForm && (
 							<>

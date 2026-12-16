@@ -6,6 +6,7 @@ import { INSPECTION_RESULT_OPTIONS } from '../../../utils/gisHelpers';
 import { formatDate } from '../../../utils/date';
 import { getLocalDateStr } from '../../../utils/dateUtils';
 import VietnameseDatePicker from '../../VietnameseDatePicker';
+import MiniMapPreview from '../../MiniMapPreview';
 
 interface EditCskdModalProps {
   editData: any | null;
@@ -64,7 +65,7 @@ export default function EditCskdModal({ editData, setEditData, handleSave, onPic
           initial={{ scale: 0.9, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
           exit={{ scale: 0.9, opacity: 0 }}
-          className="bg-white rounded-3xl w-full max-w-2xl shadow-2xl overflow-hidden max-h-[92vh] flex flex-col"
+          className="bg-white rounded-3xl w-[95vw] max-w-6xl shadow-2xl overflow-hidden max-h-[92vh] flex flex-col"
         >
           {/* Header */}
           <div className="p-6 border-b border-slate-100 flex items-center justify-between bg-slate-50">
@@ -88,7 +89,8 @@ export default function EditCskdModal({ editData, setEditData, handleSave, onPic
           </div>
 
           {/* Form Content */}
-          <div className="p-6 overflow-y-auto custom-scrollbar flex-1 space-y-6">
+          <div className="flex flex-col lg:flex-row flex-1 min-h-0 overflow-hidden">
+            <div className="flex-1 overflow-y-auto custom-scrollbar p-5 space-y-6">
             
             {/* SUB-SECTION 1: LEGAL & IDENTIFICATION */}
             <div className="space-y-4">
@@ -96,7 +98,7 @@ export default function EditCskdModal({ editData, setEditData, handleSave, onPic
                 <span className="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
                 1. Thông tin Định danh & Pháp lý
               </h4>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                 <div className="space-y-1.5">
                   <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest pl-1">
                     Tên Cơ sở <span className="text-red-500">*</span>
@@ -161,7 +163,7 @@ export default function EditCskdModal({ editData, setEditData, handleSave, onPic
                   </select>
                 </div>
 
-                <div className="space-y-1.5 md:col-span-2">
+                <div className="space-y-1.5 md:col-span-2 xl:col-span-3">
                   <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest pl-1">Giấy phép khác / Ghi chú pháp lý chung</label>
                   <input 
                     type="text" 
@@ -173,7 +175,7 @@ export default function EditCskdModal({ editData, setEditData, handleSave, onPic
                 </div>
 
                 {/* Giấy phép ANTT */}
-                <div className="md:col-span-2 bg-sky-50/50 border border-sky-200/70 rounded-2xl p-3.5 space-y-2.5">
+                <div className="md:col-span-2 xl:col-span-3 bg-sky-50/50 border border-sky-200/70 rounded-2xl p-3.5 space-y-2.5">
                   <div className="flex items-center gap-1.5 text-[10px] font-black text-sky-800 uppercase tracking-wider">
                     <ShieldCheck className="w-3.5 h-3.5 text-sky-600" />
                     Giấy chứng nhận đủ điều kiện ANTT
@@ -216,7 +218,7 @@ export default function EditCskdModal({ editData, setEditData, handleSave, onPic
                 </div>
 
                 {/* Giấy phép PCCC */}
-                <div className="md:col-span-2 bg-orange-50/50 border border-orange-200/70 rounded-2xl p-3.5 space-y-2.5">
+                <div className="md:col-span-2 xl:col-span-3 bg-orange-50/50 border border-orange-200/70 rounded-2xl p-3.5 space-y-2.5">
                   <div className="flex items-center gap-1.5 text-[10px] font-black text-orange-800 uppercase tracking-wider">
                     <Flame className="w-3.5 h-3.5 text-orange-600" />
                     Giấy phép / Biên bản thẩm duyệt PCCC
@@ -259,7 +261,7 @@ export default function EditCskdModal({ editData, setEditData, handleSave, onPic
                 </div>
 
                 {/* Lịch sử kiểm tra */}
-                <div className="md:col-span-2 bg-slate-50 border border-slate-200 rounded-2xl p-3.5 space-y-2.5">
+                <div className="md:col-span-2 xl:col-span-3 bg-slate-50 border border-slate-200 rounded-2xl p-3.5 space-y-2.5">
                   <div className="flex items-center gap-1.5 text-[10px] font-black text-slate-700 uppercase tracking-wider">
                     <ClipboardCheck className="w-3.5 h-3.5 text-pink-600" />
                     Lịch sử kiểm tra ANTT / PCCC ({inspections.length})
@@ -344,7 +346,7 @@ export default function EditCskdModal({ editData, setEditData, handleSave, onPic
                 <span className="w-1.5 h-1.5 rounded-full bg-pink-500"></span>
                 2. Người Đại diện Pháp luật (Chủ cơ sở)
               </h4>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                 <div className="space-y-1.5">
                   <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest pl-1">Họ và tên chủ</label>
                   <input 
@@ -389,7 +391,7 @@ export default function EditCskdModal({ editData, setEditData, handleSave, onPic
                   />
                 </div>
 
-                <div className="space-y-1.5 md:col-span-2">
+                <div className="space-y-1.5 md:col-span-2 xl:col-span-3">
                   <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest pl-1">Địa chỉ cư trú chủ</label>
                   <input 
                     type="text" 
@@ -408,7 +410,7 @@ export default function EditCskdModal({ editData, setEditData, handleSave, onPic
                 <span className="w-1.5 h-1.5 rounded-full bg-sky-500"></span>
                 3. Người quản lý thực tế (nếu có)
               </h4>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                 <div className="space-y-1.5">
                   <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest pl-1">Họ và tên người quản lý</label>
                   <input 
@@ -453,7 +455,7 @@ export default function EditCskdModal({ editData, setEditData, handleSave, onPic
                   />
                 </div>
 
-                <div className="space-y-1.5 md:col-span-2">
+                <div className="space-y-1.5 md:col-span-2 xl:col-span-3">
                   <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest pl-1">Địa chỉ cư trú quản lý</label>
                   <input 
                     type="text" 
@@ -466,51 +468,70 @@ export default function EditCskdModal({ editData, setEditData, handleSave, onPic
               </div>
             </div>
 
-            {/* Coordinate Edit Section */}
-            <div className="space-y-3 border-t border-slate-100 pt-4 pb-2">
-              <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest pl-1">Tọa độ GIS Cơ sở</label>
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <label className="text-[9px] font-bold text-slate-400 uppercase pl-1">Kinh độ (Lng)</label>
-                  <input
-                    type="number"
-                    step="0.000001"
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs text-slate-700 outline-none focus:ring-2 focus:ring-pink-555/20 focus:border-pink-500 transition-all"
-                    value={editData.lng || ''}
-                    onChange={(e) => setEditData({ ...editData, lng: parseFloat(e.target.value) || 0 })}
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="text-[9px] font-bold text-slate-400 uppercase pl-1">Vĩ độ (Lat)</label>
-                  <input
-                    type="number"
-                    step="0.000001"
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs text-slate-700 outline-none focus:ring-2 focus:ring-pink-555/20 focus:border-pink-500 transition-all"
-                    value={editData.lat || ''}
-                    onChange={(e) => setEditData({ ...editData, lat: parseFloat(e.target.value) || 0 })}
-                  />
-                </div>
-              </div>
-              {onPickLocationOnMap && (
-                <button
-                  type="button"
-                  onClick={() => onPickLocationOnMap('cskd-list', editData)}
-                  className="w-full bg-pink-50 hover:bg-pink-100 border border-pink-200 text-pink-700 font-bold py-2.5 rounded-xl text-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer"
-                >
-                  Chọn lại vị trí trên bản đồ
-                </button>
-              )}
             </div>
 
-            <div className="pt-2 pb-2">
-              <button 
-                onClick={() => handleSave(editData)}
-                disabled={!editData.ten}
-                className="w-full bg-slate-700 hover:bg-slate-800 disabled:bg-slate-200 disabled:text-slate-400 text-white font-bold py-3.5 rounded-2xl shadow-lg shadow-slate-100 hover:shadow-slate-200/50 transition-all flex items-center justify-center gap-2 cursor-pointer"
-              >
-                <Check className="w-5 h-5" /> Lưu cập nhật
-              </button>
+            {/* Coordinate Edit & MiniMap Column */}
+            <div className="w-full lg:w-[340px] xl:w-[380px] shrink-0 border-t lg:border-t-0 lg:border-l border-slate-100 bg-slate-50/70 p-4 flex flex-col gap-3 overflow-y-auto custom-scrollbar">
+              <MiniMapPreview
+                lng={editData.lng}
+                lat={editData.lat}
+                accentColor="#db2777"
+                onCoordsChange={(lng, lat) => setEditData({ ...editData, lng, lat })}
+                onPickOnBigMap={onPickLocationOnMap ? () => onPickLocationOnMap('cskd-list', editData) : undefined}
+                pickButtonLabel="Chọn lại trên bản đồ lớn"
+              />
+              <div className="bg-white p-3.5 rounded-2xl border border-slate-200/80 space-y-2.5">
+                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest pl-1 block">Tọa độ GIS Cơ sở</label>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div className="space-y-1">
+                    <label className="text-[9px] font-bold text-slate-400 uppercase pl-1">Kinh độ (Lng)</label>
+                    <input
+                      type="number"
+                      step="0.000001"
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2 text-xs text-slate-700 font-mono outline-none focus:ring-2 focus:ring-pink-500/20 focus:border-pink-500 transition-all"
+                      value={editData.lng || ''}
+                      onChange={(e) => setEditData({ ...editData, lng: parseFloat(e.target.value) || 0 })}
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[9px] font-bold text-slate-400 uppercase pl-1">Vĩ độ (Lat)</label>
+                    <input
+                      type="number"
+                      step="0.000001"
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2 text-xs text-slate-700 font-mono outline-none focus:ring-2 focus:ring-pink-500/20 focus:border-pink-500 transition-all"
+                      value={editData.lat || ''}
+                      onChange={(e) => setEditData({ ...editData, lat: parseFloat(e.target.value) || 0 })}
+                    />
+                  </div>
+                </div>
+                {onPickLocationOnMap && (
+                  <button
+                    type="button"
+                    onClick={() => onPickLocationOnMap('cskd-list', editData)}
+                    className="w-full bg-pink-50 hover:bg-pink-100 border border-pink-200 text-pink-700 font-bold py-2 rounded-xl text-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    Chọn lại vị trí trên bản đồ
+                  </button>
+                )}
+              </div>
             </div>
+          </div>
+
+          <div className="px-6 py-3.5 border-t border-slate-100 bg-slate-50 flex items-center justify-end gap-3 shrink-0">
+            <button
+              type="button"
+              onClick={() => setEditData(null)}
+              className="px-4 py-2.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-slate-600 font-bold text-xs transition-colors cursor-pointer"
+            >
+              Hủy
+            </button>
+            <button 
+              onClick={() => handleSave(editData)}
+              disabled={!editData.ten}
+              className="px-5 py-2.5 bg-pink-600 hover:bg-pink-700 disabled:bg-slate-200 disabled:text-slate-400 text-white font-bold text-xs rounded-xl shadow-md shadow-pink-100 transition-all flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <Check className="w-4 h-4" /> Lưu cập nhật
+            </button>
           </div>
         </motion.div>
       </div>

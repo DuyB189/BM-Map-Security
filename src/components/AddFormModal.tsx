@@ -3,6 +3,7 @@ import { X, MapPin, Check } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { GISMenu } from '../types';
 import FormRenderer from './menus/FormRenderer';
+import MiniMapPreview from './MiniMapPreview';
 
 interface AddFormModalProps {
   showForm: boolean;
@@ -105,7 +106,7 @@ export default function AddFormModal({
             transition={isRouteMode ? { type: 'spring', damping: 25, stiffness: 200 } : undefined}
             className={isRouteMode 
               ? "bg-white rounded-3xl w-[380px] shadow-2xl border border-slate-200/80 overflow-hidden flex flex-col max-h-[calc(100vh-120px)] pointer-events-auto shrink-0"
-              : "bg-white rounded-3xl w-full max-w-2xl shadow-2xl overflow-hidden max-h-[95vh] flex flex-col"
+              : "bg-white rounded-3xl w-[95vw] max-w-6xl shadow-2xl overflow-hidden max-h-[92vh] flex flex-col"
             }
           >
             <div className="p-6 border-b border-slate-100 flex items-center justify-between bg-slate-50">
@@ -119,8 +120,8 @@ export default function AddFormModal({
               </div>
               <button onClick={handleCloseModal} title="Đóng hộp thoại" className="text-slate-400 hover:text-slate-600 p-2 cursor-pointer"><X className="w-5 h-5" /></button>
             </div>
-            <div className="p-6 overflow-y-auto custom-scrollbar flex-1">
-              <div className={isRouteMode ? "space-y-5 mb-5 flex flex-col" : "grid grid-cols-1 md:grid-cols-2 gap-5 mb-5"}>
+            <div className={isRouteMode ? "p-6 overflow-y-auto custom-scrollbar flex-1" : "flex flex-col lg:flex-row flex-1 min-h-0 overflow-hidden"}>
+              <div className={isRouteMode ? "space-y-5 mb-5 flex flex-col" : "flex-1 overflow-y-auto custom-scrollbar p-5 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 content-start"}>
                 <div className="space-y-1.5">
                   <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest pl-1">Phân loại dữ liệu</label>
                   <select 
@@ -171,77 +172,91 @@ export default function AddFormModal({
               </div>
 
               {!isRouteMode ? (
-                <div className="bg-sky-50 p-4 rounded-2xl border border-sky-100 mb-4 space-y-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 text-sky-800 font-bold text-xs">
-                      <MapPin className="w-4 h-4 text-sky-600" />
-                      <span>Tọa độ ghim (do người dùng chọn)</span>
+                <div className="w-full lg:w-[340px] xl:w-[380px] shrink-0 border-t lg:border-t-0 lg:border-l border-slate-100 bg-slate-50/70 p-4 flex flex-col gap-3 overflow-y-auto custom-scrollbar">
+                  <MiniMapPreview
+                    lng={selectedCoords?.[0] ?? null}
+                    lat={selectedCoords?.[1] ?? null}
+                    radiusMeters={localFormData.category === 'diemnong-list' ? Number(localFormData.radius) || 0 : undefined}
+                    onCoordsChange={setSelectedCoords ? (lng, lat) => setSelectedCoords([lng, lat]) : undefined}
+                    onPickOnBigMap={onPickOnMap ? () => {
+                      setFormData(localFormData);
+                      onPickOnMap();
+                    } : undefined}
+                    pickButtonLabel="Chọn vị trí trên bản đồ lớn"
+                  />
+
+                  <div className="bg-white p-3.5 rounded-2xl border border-slate-200/80 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 text-sky-800 font-bold text-xs">
+                        <MapPin className="w-3.5 h-3.5 text-sky-600" />
+                        <span>Tọa độ ghim (LNG / LAT)</span>
+                      </div>
+                      {onPickOnMap && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setFormData(localFormData);
+                            onPickOnMap();
+                          }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 text-[11px] font-bold transition-colors cursor-pointer"
+                        >
+                          <MapPin className="w-3 h-3" />
+                          <span>Chọn trên bản đồ</span>
+                        </button>
+                      )}
                     </div>
-                    {onPickOnMap && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setFormData(localFormData);
-                          onPickOnMap();
-                        }}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-bold shadow-xs transition-colors cursor-pointer"
-                      >
-                        <MapPin className="w-3.5 h-3.5" />
-                        <span>Chọn vị trí trên bản đồ</span>
-                      </button>
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <div className="space-y-1">
+                        <label className="text-[9px] font-bold text-slate-400 uppercase tracking-widest pl-1">Kinh độ (LNG) *</label>
+                        <input 
+                          type="number" 
+                          step="any"
+                          placeholder="Kinh độ..."
+                          className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2 text-xs text-slate-700 font-mono outline-none focus:ring-2 focus:ring-sky-500/20"
+                          value={selectedCoords && Number.isFinite(selectedCoords[0]) ? selectedCoords[0] : ''}
+                          onChange={(e) => {
+                            const raw = e.target.value;
+                            const val = raw === '' ? NaN : parseFloat(raw);
+                            if (setSelectedCoords) {
+                              const prevLat = selectedCoords ? selectedCoords[1] : NaN;
+                              if (isNaN(val) && isNaN(prevLat)) {
+                                setSelectedCoords(null);
+                              } else {
+                                setSelectedCoords([val, prevLat]);
+                              }
+                            }
+                          }}
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-[9px] font-bold text-slate-400 uppercase tracking-widest pl-1">Vĩ độ (LAT) *</label>
+                        <input 
+                          type="number" 
+                          step="any"
+                          placeholder="Vĩ độ..."
+                          className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2 text-xs text-slate-700 font-mono outline-none focus:ring-2 focus:ring-sky-500/20"
+                          value={selectedCoords && Number.isFinite(selectedCoords[1]) ? selectedCoords[1] : ''}
+                          onChange={(e) => {
+                            const raw = e.target.value;
+                            const val = raw === '' ? NaN : parseFloat(raw);
+                            if (setSelectedCoords) {
+                              const prevLng = selectedCoords ? selectedCoords[0] : NaN;
+                              if (isNaN(val) && isNaN(prevLng)) {
+                                setSelectedCoords(null);
+                              } else {
+                                setSelectedCoords([prevLng, val]);
+                              }
+                            }
+                          }}
+                        />
+                      </div>
+                    </div>
+                    {(!selectedCoords || !Number.isFinite(selectedCoords[0]) || !Number.isFinite(selectedCoords[1])) && (
+                      <p className="text-[11px] font-semibold text-amber-700">
+                        Vui lòng chọn trên bản đồ lớn hoặc nhập đầy đủ Kinh độ &amp; Vĩ độ.
+                      </p>
                     )}
                   </div>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="space-y-1">
-                      <label className="text-[9px] font-bold text-slate-400 uppercase tracking-widest pl-1">Kinh độ (LNG) *</label>
-                      <input 
-                        type="number" 
-                        step="any"
-                        placeholder="Nhập hoặc chọn trên bản đồ..."
-                        className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-xs text-slate-700 font-mono outline-none focus:ring-2 focus:ring-sky-500/20"
-                        value={selectedCoords && Number.isFinite(selectedCoords[0]) ? selectedCoords[0] : ''}
-                        onChange={(e) => {
-                          const raw = e.target.value;
-                          const val = raw === '' ? NaN : parseFloat(raw);
-                          if (setSelectedCoords) {
-                            const prevLat = selectedCoords ? selectedCoords[1] : NaN;
-                            if (isNaN(val) && isNaN(prevLat)) {
-                              setSelectedCoords(null);
-                            } else {
-                              setSelectedCoords([val, prevLat]);
-                            }
-                          }
-                        }}
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <label className="text-[9px] font-bold text-slate-400 uppercase tracking-widest pl-1">Vĩ độ (LAT) *</label>
-                      <input 
-                        type="number" 
-                        step="any"
-                        placeholder="Nhập hoặc chọn trên bản đồ..."
-                        className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-xs text-slate-700 font-mono outline-none focus:ring-2 focus:ring-sky-500/20"
-                        value={selectedCoords && Number.isFinite(selectedCoords[1]) ? selectedCoords[1] : ''}
-                        onChange={(e) => {
-                          const raw = e.target.value;
-                          const val = raw === '' ? NaN : parseFloat(raw);
-                          if (setSelectedCoords) {
-                            const prevLng = selectedCoords ? selectedCoords[0] : NaN;
-                            if (isNaN(val) && isNaN(prevLng)) {
-                              setSelectedCoords(null);
-                            } else {
-                              setSelectedCoords([prevLng, val]);
-                            }
-                          }
-                        }}
-                      />
-                    </div>
-                  </div>
-                  {(!selectedCoords || !Number.isFinite(selectedCoords[0]) || !Number.isFinite(selectedCoords[1])) && (
-                    <p className="text-[11px] font-semibold text-amber-700">
-                      Vui lòng bấm &ldquo;Chọn vị trí trên bản đồ&rdquo; hoặc nhập đầy đủ Kinh độ &amp; Vĩ độ.
-                    </p>
-                  )}
                 </div>
               ) : (
                 <div className="flex items-center gap-3 bg-emerald-50 p-3 rounded-2xl border border-emerald-100 mb-4">
@@ -252,7 +267,16 @@ export default function AddFormModal({
                   </div>
                 </div>
               )}
+            </div>
 
+            <div className="px-6 py-3.5 border-t border-slate-100 bg-slate-50 flex items-center justify-end gap-3 shrink-0">
+              <button
+                type="button"
+                onClick={handleCloseModal}
+                className="px-4 py-2.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-slate-600 font-bold text-xs transition-colors cursor-pointer"
+              >
+                Hủy
+              </button>
               <button 
                 onClick={() => handleAdd(localFormData)}
                 disabled={
@@ -261,9 +285,9 @@ export default function AddFormModal({
                     ? !routeCoordinates || routeCoordinates.length < 2
                     : !selectedCoords || !Number.isFinite(selectedCoords[0]) || !Number.isFinite(selectedCoords[1]))
                 }
-                className="w-full bg-sky-600 hover:bg-sky-700 disabled:bg-slate-200 disabled:text-slate-400 text-white font-bold py-4 rounded-2xl shadow-lg shadow-sky-100 transition-all flex items-center justify-center gap-2 cursor-pointer"
+                className="px-5 py-2.5 bg-sky-600 hover:bg-sky-700 disabled:bg-slate-200 disabled:text-slate-400 text-white font-bold text-xs rounded-xl shadow-md shadow-sky-100 transition-all flex items-center justify-center gap-2 cursor-pointer"
               >
-                <Check className="w-5 h-5" /> {isRouteMode ? 'Lưu tuyến đường' : 'Xác nhận lưu ghim'}
+                <Check className="w-4 h-4" /> {isRouteMode ? 'Lưu tuyến đường' : 'Xác nhận lưu ghim'}
               </button>
             </div>
           </motion.div>

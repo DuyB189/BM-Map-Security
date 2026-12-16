@@ -42,7 +42,7 @@ export default function CameraForm({ formData, setFormData }: Props) {
         </select>
       </div>
 
-      <div className="space-y-1.5 md:col-span-2">
+      <div className="space-y-1.5 md:col-span-2 xl:col-span-3">
         <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest pl-1">Địa chỉ lắp đặt</label>
         <input 
           type="text" 
@@ -53,7 +53,7 @@ export default function CameraForm({ formData, setFormData }: Props) {
         />
       </div>
 
-      <div className="space-y-1.5 md:col-span-2">
+      <div className="space-y-1.5 md:col-span-2 xl:col-span-3">
         <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest pl-1">Mô tả chi tiết</label>
         <textarea 
           placeholder="Nhập mô tả vị trí lắp đặt, hướng quay,..."

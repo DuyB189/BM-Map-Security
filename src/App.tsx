@@ -46,6 +46,8 @@ import {
 import TopBar from "./components/TopBar";
 import Sidebar from "./components/Sidebar";
 import AddFormModal from "./components/AddFormModal";
+import AddCategoryPickerModal from "./components/AddCategoryPickerModal";
+import { MapTilesProvider } from "./components/MiniMapPreview";
 import MapControls from "./components/MapControls";
 import DetailsModal from "./components/DetailsModal";
 import EditIncidentModal from "./components/menus/VuViec/EditIncidentModal";
@@ -434,6 +436,7 @@ export default function App() {
 	const isAddingRef = useRef(false);
 	const [selectedCoords, setSelectedCoords] = useState<[number, number] | null>(null);
 	const [showForm, setShowForm] = useState(false);
+	const [showCategoryPicker, setShowCategoryPicker] = useState(false);
 	const [formData, setFormData] = useState<any>({
 		title: "",
 		category: "vuviec-list",
@@ -3320,6 +3323,58 @@ export default function App() {
 		}
 	};
 
+	const handleSelectAddCategory = (categoryTarget: string) => {
+		let defaultStatus = "Đang hoạt động";
+		if (categoryTarget === "camera-list") {
+			defaultStatus = "Hoạt động";
+		} else if (categoryTarget === "vuviec-list") {
+			defaultStatus = "Mới";
+		}
+
+		setSelectedCoords(null);
+		setRouteCoordinates([]);
+		setFormData({
+			title: "",
+			category: categoryTarget,
+			description: "",
+			loai: "",
+			mucdo: "Trung bình",
+			radius: 300,
+			xaphuong: "Phường Bình Minh",
+			diachi: "",
+			thoigian: categoryTarget === "vuviec-list" ? getLocalDateTimeStr() : "",
+			trangthai: defaultStatus,
+			ketqua: "",
+			groupId: "",
+			cccd: "",
+			sdt: "",
+			hinh_anh: "",
+			nhom_nhan: [],
+			lich_su_hoat_dong: [],
+			chu_camera: "",
+			sdt_chu: "",
+			mst: "",
+			loai_hinh_kd: "Hộ kinh doanh cá thể",
+			giay_phep: "",
+			giay_phep_antt: {},
+			giay_phep_pccc: {},
+			lich_su_kiem_tra: [],
+			chu_co_so: "",
+			chu_ngaysinh: "",
+			chu_cccd: "",
+			chu_sdt: "",
+			chu_diachi: "",
+			quan_ly: "",
+			quan_ly_ngaysinh: "",
+			quan_ly_cccd: "",
+			quan_ly_sdt: "",
+			quan_ly_diachi: "",
+			suspectIds: [],
+		});
+		setShowCategoryPicker(false);
+		setShowForm(true);
+	};
+
 	const totalManagedRecords =
 		data.vuviec.length +
 		data.camera.length +
@@ -3343,6 +3398,8 @@ export default function App() {
 				setIsAdding={setIsAdding}
 				setSelectedCoords={setSelectedCoords}
 				setShowForm={setShowForm}
+				onStartAddFlow={() => setShowCategoryPicker(true)}
+				addingCategoryLabel={getCategoryDisplayName(formData.category)}
 				totalRecordsCount={totalManagedRecords}
 				onOpenCatalog={() => setShowCatalogModal(true)}
 				onOpenStats={() => {
@@ -3423,6 +3480,18 @@ export default function App() {
 				}}
 			/>
 
+			<AddCategoryPickerModal
+				show={showCategoryPicker}
+				onClose={() => setShowCategoryPicker(false)}
+				menu={scopedData.menu}
+				onSelectCategory={handleSelectAddCategory}
+			/>
+
+			<MapTilesProvider
+				tileServerUrl={tileServerUrl}
+				satelliteTileUrl={satelliteTileUrl}
+				defaultStyleMode={mapStyleMode}
+				satMaxZoom={satMaxZoomRef.current}>
 			<AddFormModal
 				showForm={showForm}
 				setShowForm={setShowForm}
@@ -3604,6 +3673,7 @@ export default function App() {
 				onEditCoordinates={handleStartEditCoordinates}
 				onPickLocationOnMap={handleStartPickingLocation}
 			/>
+			</MapTilesProvider>
 
 			<ImportExcelModal
 				showImport={showImportModal}

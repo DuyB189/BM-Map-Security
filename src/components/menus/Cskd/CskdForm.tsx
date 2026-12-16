@@ -52,7 +52,7 @@ export default function CskdForm({ formData, setFormData }: Props) {
     });
   };
   return (
-    <div className="space-y-6 md:col-span-2">
+    <div className="space-y-6 md:col-span-2 xl:col-span-3">
       
       {/* SECTION 1: LEGAL & IDENTIFICATION */}
       <div className="space-y-4">
@@ -60,7 +60,7 @@ export default function CskdForm({ formData, setFormData }: Props) {
           <span className="w-1.5 h-1.5 rounded-full bg-slate-500"></span>
           1. Thông tin Định danh & Pháp lý
         </h4>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           <div className="space-y-1.5">
             <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest pl-1">Mã số thuế / Doanh nghiệp</label>
             <input 
@@ -112,7 +112,7 @@ export default function CskdForm({ formData, setFormData }: Props) {
             </select>
           </div>
 
-          <div className="space-y-1.5 md:col-span-2">
+          <div className="space-y-1.5 md:col-span-2 xl:col-span-3">
             <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest pl-1">Giấy phép khác / Ghi chú pháp lý chung</label>
             <input 
               type="text" 
@@ -124,7 +124,7 @@ export default function CskdForm({ formData, setFormData }: Props) {
           </div>
 
           {/* Giấy phép ANTT */}
-          <div className="md:col-span-2 bg-sky-50/50 border border-sky-200/70 rounded-2xl p-3.5 space-y-2.5">
+          <div className="md:col-span-2 xl:col-span-3 bg-sky-50/50 border border-sky-200/70 rounded-2xl p-3.5 space-y-2.5">
             <div className="flex items-center gap-1.5 text-[10px] font-black text-sky-800 uppercase tracking-wider">
               <ShieldCheck className="w-3.5 h-3.5 text-sky-600" />
               Giấy chứng nhận đủ điều kiện ANTT
@@ -167,7 +167,7 @@ export default function CskdForm({ formData, setFormData }: Props) {
           </div>
 
           {/* Giấy phép PCCC */}
-          <div className="md:col-span-2 bg-orange-50/50 border border-orange-200/70 rounded-2xl p-3.5 space-y-2.5">
+          <div className="md:col-span-2 xl:col-span-3 bg-orange-50/50 border border-orange-200/70 rounded-2xl p-3.5 space-y-2.5">
             <div className="flex items-center gap-1.5 text-[10px] font-black text-orange-800 uppercase tracking-wider">
               <Flame className="w-3.5 h-3.5 text-orange-600" />
               Giấy phép / Biên bản thẩm duyệt PCCC
@@ -210,7 +210,7 @@ export default function CskdForm({ formData, setFormData }: Props) {
           </div>
 
           {/* Lịch sử kiểm tra */}
-          <div className="md:col-span-2 bg-slate-50 border border-slate-200 rounded-2xl p-3.5 space-y-2.5">
+          <div className="md:col-span-2 xl:col-span-3 bg-slate-50 border border-slate-200 rounded-2xl p-3.5 space-y-2.5">
             <div className="flex items-center gap-1.5 text-[10px] font-black text-slate-700 uppercase tracking-wider">
               <ClipboardCheck className="w-3.5 h-3.5 text-pink-600" />
               Lịch sử kiểm tra ANTT / PCCC ({inspections.length})
@@ -295,7 +295,7 @@ export default function CskdForm({ formData, setFormData }: Props) {
           <span className="w-1.5 h-1.5 rounded-full bg-pink-500"></span>
           2. Người Đại diện Pháp luật (Chủ cơ sở)
         </h4>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           <div className="space-y-1.5">
             <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest pl-1">Họ và tên chủ</label>
             <input 
@@ -340,7 +340,7 @@ export default function CskdForm({ formData, setFormData }: Props) {
             />
           </div>
 
-          <div className="space-y-1.5 md:col-span-2">
+          <div className="space-y-1.5 md:col-span-2 xl:col-span-3">
             <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest pl-1">Địa chỉ thường trú / Tạm trú chủ</label>
             <input 
               type="text" 
@@ -359,7 +359,7 @@ export default function CskdForm({ formData, setFormData }: Props) {
           <span className="w-1.5 h-1.5 rounded-full bg-sky-500"></span>
           3. Người quản lý thực tế (nếu có)
         </h4>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           <div className="space-y-1.5">
             <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest pl-1">Họ và tên người quản lý</label>
             <input 
@@ -404,7 +404,7 @@ export default function CskdForm({ formData, setFormData }: Props) {
             />
           </div>
 
-          <div className="space-y-1.5 md:col-span-2">
+          <div className="space-y-1.5 md:col-span-2 xl:col-span-3">
             <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest pl-1">Địa chỉ thường trú / Tạm trú quản lý</label>
             <input 
               type="text" 

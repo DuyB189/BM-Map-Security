@@ -1,6 +1,7 @@
 import React from 'react';
 import { X, Check, Map } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import MiniMapPreview from '../../MiniMapPreview';
 
 interface EditTuyenDuongModalProps {
   editData: any | null;
@@ -20,7 +21,7 @@ export default function EditTuyenDuongModal({ editData, setEditData, handleSave,
           initial={{ scale: 0.9, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
           exit={{ scale: 0.9, opacity: 0 }}
-          className="bg-white rounded-3xl w-full max-w-md shadow-2xl overflow-hidden max-h-[90vh] flex flex-col"
+          className="bg-white rounded-3xl w-[95vw] max-w-5xl shadow-2xl overflow-hidden max-h-[92vh] flex flex-col"
         >
           {/* Header */}
           <div className="p-6 border-b border-slate-100 flex items-center justify-between bg-slate-50">
@@ -44,7 +45,8 @@ export default function EditTuyenDuongModal({ editData, setEditData, handleSave,
           </div>
 
           {/* Form Content */}
-          <div className="p-6 overflow-y-auto custom-scrollbar flex-1 space-y-5">
+          <div className="flex flex-col lg:flex-row flex-1 min-h-0 overflow-hidden">
+            <div className="flex-1 overflow-y-auto custom-scrollbar p-5 space-y-5">
             <div className="space-y-1.5">
               <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest pl-1">
                 Tên Tuyến Đường <span className="text-red-500">*</span>
@@ -58,7 +60,7 @@ export default function EditTuyenDuongModal({ editData, setEditData, handleSave,
               />
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
               <div className="space-y-1.5">
                 <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest pl-1">Phân loại</label>
                 <input
@@ -85,16 +87,34 @@ export default function EditTuyenDuongModal({ editData, setEditData, handleSave,
 
             </div>
 
+            </div>
+
+            {/* Coordinate Edit & MiniMap Column */}
+            <div className="w-full lg:w-[340px] xl:w-[370px] shrink-0 border-t lg:border-t-0 lg:border-l border-slate-100 bg-slate-50/70 p-4 flex flex-col gap-3 overflow-y-auto custom-scrollbar">
+              <MiniMapPreview
+                lng={editData.coordinates ? undefined : editData.lng}
+                lat={editData.coordinates ? undefined : editData.lat}
+                routeCoordinates={editData.coordinates}
+                accentColor="#0284c7"
+                onCoordsChange={!editData.coordinates ? (lng, lat) => setEditData({ ...editData, lng, lat }) : undefined}
+                onPickOnBigMap={
+                  editData.coordinates
+                    ? (onEditCoordinates ? () => onEditCoordinates(editData) : undefined)
+                    : (onPickLocationOnMap ? () => onPickLocationOnMap('tuyenduong-list', editData) : undefined)
+                }
+                pickButtonLabel={editData.coordinates ? "Chọn lại tọa độ trên bản đồ lớn" : "Chọn lại vị trí trên bản đồ lớn"}
+              />
+
             {editData.coordinates && (
-              <div className="p-4 bg-sky-50/50 rounded-2xl border border-sky-100/50 flex flex-col gap-3">
-                <div className="text-[10px] text-sky-850 font-mono">
-                  <span className="font-bold">Đặc điểm GIS:</span> Tuyến gồm {editData.coordinates.length} tọa độ điểm LineString.
+              <div className="p-3.5 bg-white rounded-2xl border border-slate-200/80 flex flex-col gap-2.5">
+                <div className="text-[11px] text-slate-600 font-mono">
+                  <span className="font-bold text-sky-700">Đặc điểm GIS:</span> Tuyến gồm {editData.coordinates.length} tọa độ điểm LineString.
                 </div>
                 {onEditCoordinates && (
                   <button
                     type="button"
                     onClick={() => onEditCoordinates(editData)}
-                    className="flex items-center justify-center gap-2 px-4 py-2.5 bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-xs font-bold transition-all shadow-sm hover:shadow-md cursor-pointer"
+                    className="flex items-center justify-center gap-2 px-4 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-xs font-bold transition-all shadow-sm cursor-pointer"
                   >
                     <Map className="w-4 h-4" /> Chọn lại tọa độ trên bản đồ
                   </button>
@@ -103,15 +123,15 @@ export default function EditTuyenDuongModal({ editData, setEditData, handleSave,
             )}
 
             {!editData.coordinates && (
-              <div className="space-y-3 border-t border-slate-100 pt-4 pb-2">
-                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest pl-1">Tọa độ GIS Điểm Chốt</label>
-                <div className="grid grid-cols-2 gap-3">
+              <div className="bg-white p-3.5 rounded-2xl border border-slate-200/80 space-y-2.5">
+                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest pl-1 block">Tọa độ GIS Điểm Chốt</label>
+                <div className="grid grid-cols-2 gap-2.5">
                   <div className="space-y-1">
                     <label className="text-[9px] font-bold text-slate-400 uppercase pl-1">Kinh độ (Lng)</label>
                     <input
                       type="number"
                       step="0.000001"
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs text-slate-700 outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all"
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2 text-xs text-slate-700 font-mono outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all"
                       value={editData.lng || ''}
                       onChange={(e) => setEditData({ ...editData, lng: parseFloat(e.target.value) || 0 })}
                     />
@@ -121,7 +141,7 @@ export default function EditTuyenDuongModal({ editData, setEditData, handleSave,
                     <input
                       type="number"
                       step="0.000001"
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs text-slate-700 outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all"
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2 text-xs text-slate-700 font-mono outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition-all"
                       value={editData.lat || ''}
                       onChange={(e) => setEditData({ ...editData, lat: parseFloat(e.target.value) || 0 })}
                     />
@@ -131,23 +151,31 @@ export default function EditTuyenDuongModal({ editData, setEditData, handleSave,
                   <button
                     type="button"
                     onClick={() => onPickLocationOnMap('tuyenduong-list', editData)}
-                    className="w-full bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-700 font-bold py-2.5 rounded-xl text-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                    className="w-full bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-700 font-bold py-2 rounded-xl text-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     Chọn lại vị trí trên bản đồ
                   </button>
                 )}
               </div>
             )}
-
-            <div className="pt-2 pb-2">
-              <button
-                onClick={() => handleSave(editData)}
-                disabled={!editData.ten}
-                className="w-full bg-slate-700 hover:bg-slate-800 disabled:bg-slate-200 disabled:text-slate-400 text-white font-bold py-3.5 rounded-2xl shadow-lg shadow-slate-100 hover:shadow-slate-200/50 transition-all flex items-center justify-center gap-2 cursor-pointer"
-              >
-                <Check className="w-5 h-5" /> Lưu cập nhật
-              </button>
             </div>
+          </div>
+
+          <div className="px-6 py-3.5 border-t border-slate-100 bg-slate-50 flex items-center justify-end gap-3 shrink-0">
+            <button
+              type="button"
+              onClick={() => setEditData(null)}
+              className="px-4 py-2.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-slate-600 font-bold text-xs transition-colors cursor-pointer"
+            >
+              Hủy
+            </button>
+            <button
+              onClick={() => handleSave(editData)}
+              disabled={!editData.ten}
+              className="px-5 py-2.5 bg-sky-600 hover:bg-sky-700 disabled:bg-slate-200 disabled:text-slate-400 text-white font-bold text-xs rounded-xl shadow-md shadow-sky-100 transition-all flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <Check className="w-4 h-4" /> Lưu cập nhật
+            </button>
           </div>
         </motion.div>
       </div>
