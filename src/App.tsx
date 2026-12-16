@@ -68,6 +68,7 @@ import UserManagementModal from "./components/UserManagementModal";
 import AppConfirmModal, { appConfirm } from "./components/AppConfirmModal";
 import Login from "./components/Login";
 import binhminhBoundaryData from "./data/binhminh.json";
+import binhminhKhuPhoData from "./data/binhminh-khupho.json";
 
 const BINH_MINH_BOUNDS: [[number, number], [number, number]] = [
 	[106.0715255, 11.3239888],
@@ -82,9 +83,13 @@ const TAY_NINH_BOUNDS: [[number, number], [number, number]] = [
 const BOUNDARY_LAYER_IDS = [
 	"binhminh-outside-mask",
 	"binhminh-ward-fill",
+	"binhminh-khupho-fill",
+	"binhminh-khupho-casing",
+	"binhminh-khupho-line",
 	"binhminh-boundary-glow",
 	"binhminh-boundary-casing",
 	"binhminh-boundary-line",
+	"binhminh-khupho-labels",
 ];
 
 const getSidebarHiddenStorageKey = (username: string) =>
@@ -199,6 +204,206 @@ const describeEntityChanges = (oldItem: any, newItem: any): string => {
 };
 
 const BINH_MINH_MASK_GEOJSON = buildOutsideMaskGeoJson(binhminhBoundaryData);
+
+const KHU_PHO_PALETTE = [
+	"#3b82f6",
+	"#10b981",
+	"#f59e0b",
+	"#8b5cf6",
+	"#ec4899",
+	"#06b6d4",
+	"#84cc16",
+	"#f97316",
+	"#6366f1",
+	"#14b8a6",
+];
+
+const pointInRing = (pt: [number, number], ring: number[][]): boolean => {
+	let inside = false;
+	for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+		const xi = ring[i][0],
+			yi = ring[i][1];
+		const xj = ring[j][0],
+			yj = ring[j][1];
+		const intersect =
+			yi > pt[1] !== yj > pt[1] && pt[0] < ((xj - xi) * (pt[1] - yi)) / (yj - yi) + xi;
+		if (intersect) inside = !inside;
+	}
+	return inside;
+};
+
+const getPolygonLabelPoint = (ring: number[][]): [number, number] => {
+	if (!ring || ring.length === 0) return [106.136138, 11.3814401];
+	let area = 0;
+	let cx = 0;
+	let cy = 0;
+	let minX = Infinity,
+		maxX = -Infinity,
+		minY = Infinity,
+		maxY = -Infinity;
+	for (let i = 0; i < ring.length; i++) {
+		const [x0, y0] = ring[i];
+		const [x1, y1] = ring[(i + 1) % ring.length];
+		if (x0 < minX) minX = x0;
+		if (x0 > maxX) maxX = x0;
+		if (y0 < minY) minY = y0;
+		if (y0 > maxY) maxY = y0;
+		const cross = x0 * y1 - x1 * y0;
+		area += cross;
+		cx += (x0 + x1) * cross;
+		cy += (y0 + y1) * cross;
+	}
+	area *= 0.5;
+	if (Math.abs(area) > 1e-12) {
+		const candidate: [number, number] = [cx / (6 * area), cy / (6 * area)];
+		if (pointInRing(candidate, ring)) return candidate;
+	}
+
+	// Fallback: scanline midpoint of longest interior segment for concave polygons
+	let bestPt: [number, number] = [(minX + maxX) / 2, (minY + maxY) / 2];
+	let bestSpan = -1;
+	const steps = 16;
+	for (let s = 1; s < steps; s++) {
+		const y = minY + ((maxY - minY) * s) / steps;
+		const xs: number[] = [];
+		for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+			const [x1, y1] = ring[i];
+			const [x2, y2] = ring[j];
+			if ((y1 <= y && y2 > y) || (y2 <= y && y1 > y)) {
+				xs.push(x1 + ((y - y1) * (x2 - x1)) / (y2 - y1));
+			}
+		}
+		xs.sort((a, b) => a - b);
+		for (let k = 0; k + 1 < xs.length; k += 2) {
+			const span = xs[k + 1] - xs[k];
+			if (span > bestSpan) {
+				bestSpan = span;
+				bestPt = [(xs[k] + xs[k + 1]) / 2, y];
+			}
+		}
+	}
+	return bestPt;
+};
+
+const BINH_MINH_KHUPHO_GEOJSON = {
+	type: "FeatureCollection",
+	features: ((binhminhKhuPhoData as any)?.features || []).map((f: any, idx: number) => ({
+		...f,
+		properties: {
+			...(f.properties || {}),
+			fill_color: KHU_PHO_PALETTE[idx % KHU_PHO_PALETTE.length],
+			label_id: `kp-label-${idx}`,
+		},
+	})),
+};
+
+const BINH_MINH_KHUPHO_LABELS_GEOJSON = {
+	type: "FeatureCollection",
+	features: BINH_MINH_KHUPHO_GEOJSON.features.map((f: any) => {
+		const geom = f.geometry;
+		const outerRing: number[][] =
+			geom?.type === "Polygon"
+				? geom.coordinates?.[0] || []
+				: geom?.type === "MultiPolygon"
+					? geom.coordinates?.[0]?.[0] || []
+					: [];
+		const pt = getPolygonLabelPoint(outerRing);
+		return {
+			type: "Feature",
+			properties: {
+				ten_kp: f.properties?.ten_kp || "",
+				dt_ha: f.properties?.dt_ha,
+				label_id: f.properties?.label_id,
+			},
+			geometry: {
+				type: "Point",
+				coordinates: pt,
+			},
+		};
+	}),
+};
+
+const KHU_PHO_NAV_ITEMS = BINH_MINH_KHUPHO_GEOJSON.features
+	.map((f: any) => {
+		const geom = f.geometry;
+		const outerRing: number[][] =
+			geom?.type === "Polygon"
+				? geom.coordinates?.[0] || []
+				: geom?.type === "MultiPolygon"
+					? geom.coordinates?.[0]?.[0] || []
+					: [];
+		let minLng = Infinity,
+			minLat = Infinity,
+			maxLng = -Infinity,
+			maxLat = -Infinity;
+		for (const [lng, lat] of outerRing) {
+			if (lng < minLng) minLng = lng;
+			if (lng > maxLng) maxLng = lng;
+			if (lat < minLat) minLat = lat;
+			if (lat > maxLat) maxLat = lat;
+		}
+		return {
+			id: String(f.properties?.label_id || f.properties?.ten_kp || ""),
+			name: String(f.properties?.ten_kp || ""),
+			areaHa: typeof f.properties?.dt_ha === "number" ? f.properties.dt_ha : undefined,
+			color: String(f.properties?.fill_color || "#4f46e5"),
+			bounds: [
+				[minLng, minLat],
+				[maxLng, maxLat],
+			] as [[number, number], [number, number]],
+		};
+	})
+	.filter((item: any) => item.name && Number.isFinite(item.bounds[0][0]))
+	.sort((a: any, b: any) => a.name.localeCompare(b.name, "vi"));
+
+const createKhuPhoLabelImage = (text: string): ImageData | null => {
+	if (typeof document === "undefined") return null;
+	const scale = 2;
+	const label = `KP. ${text}`;
+	const font = `700 ${11.5 * scale}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+	const canvas = document.createElement("canvas");
+	const ctx = canvas.getContext("2d");
+	if (!ctx) return null;
+	ctx.font = font;
+	const textWidth = Math.ceil(ctx.measureText(label).width);
+	const padX = 8 * scale;
+	const height = 22 * scale;
+	const width = textWidth + padX * 2;
+	canvas.width = width;
+	canvas.height = height;
+
+	ctx.font = font;
+	const r = 6 * scale;
+	const x = 1 * scale;
+	const y = 1 * scale;
+	const w = width - 2 * scale;
+	const h = height - 2 * scale;
+
+	ctx.beginPath();
+	ctx.moveTo(x + r, y);
+	ctx.lineTo(x + w - r, y);
+	ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+	ctx.lineTo(x + w, y + h - r);
+	ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+	ctx.lineTo(x + r, y + h);
+	ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+	ctx.lineTo(x, y + r);
+	ctx.quadraticCurveTo(x, y, x + r, y);
+	ctx.closePath();
+
+	ctx.fillStyle = "rgba(255, 255, 255, 0.92)";
+	ctx.fill();
+	ctx.lineWidth = 1.5 * scale;
+	ctx.strokeStyle = "#4f46e5";
+	ctx.stroke();
+
+	ctx.fillStyle = "#1e1b4b";
+	ctx.textAlign = "center";
+	ctx.textBaseline = "middle";
+	ctx.fillText(label, width / 2, height / 2 + 0.5 * scale);
+
+	return ctx.getImageData(0, 0, width, height);
+};
 
 export default function App() {
 	const [isLoggedIn, setIsLoggedIn] = useState(() => {
@@ -558,6 +763,7 @@ export default function App() {
 	const satMaxZoomRef = useRef<number>(17);
 	const [isMapReady, setIsMapReady] = useState(false);
 	const [showBoundary, setShowBoundary] = useState(true);
+	const [activeKhuPhoId, setActiveKhuPhoId] = useState<string | null>(null);
 
 	const [editIncidentData, setEditIncidentData] = useState<any | null>(null);
 	const [editCameraData, setEditCameraData] = useState<any | null>(null);
@@ -1070,6 +1276,14 @@ export default function App() {
 							type: "geojson",
 							data: binhminhBoundaryData as any,
 						},
+						"binhminh-khupho-source": {
+							type: "geojson",
+							data: BINH_MINH_KHUPHO_GEOJSON as any,
+						},
+						"binhminh-khupho-label-source": {
+							type: "geojson",
+							data: BINH_MINH_KHUPHO_LABELS_GEOJSON as any,
+						},
 					},
 					layers: [
 						{
@@ -1196,12 +1410,80 @@ export default function App() {
 									["linear"],
 									["zoom"],
 									8.5,
-									0.12,
-									12,
 									0.04,
-									14.5,
+									12.5,
 									0.0,
 								],
+							},
+						},
+						{
+							id: "binhminh-khupho-fill",
+							type: "fill",
+							source: "binhminh-khupho-source",
+							paint: {
+								"fill-color": ["get", "fill_color"],
+								"fill-opacity": [
+									"interpolate",
+									["linear"],
+									["zoom"],
+									10,
+									0.14,
+									13,
+									0.1,
+									15.5,
+									0.04,
+									17,
+									0.02,
+								],
+							},
+						},
+						{
+							id: "binhminh-khupho-casing",
+							type: "line",
+							source: "binhminh-khupho-source",
+							layout: {
+								"line-join": "round",
+								"line-cap": "round",
+							},
+							paint: {
+								"line-color": "#ffffff",
+								"line-opacity": 0.78,
+								"line-width": [
+									"interpolate",
+									["linear"],
+									["zoom"],
+									10,
+									1.8,
+									13,
+									2.8,
+									17,
+									3.8,
+								],
+							},
+						},
+						{
+							id: "binhminh-khupho-line",
+							type: "line",
+							source: "binhminh-khupho-source",
+							layout: {
+								"line-join": "round",
+								"line-cap": "round",
+							},
+							paint: {
+								"line-color": "#4f46e5",
+								"line-opacity": 0.88,
+								"line-width": [
+									"interpolate",
+									["linear"],
+									["zoom"],
+									10,
+									1.0,
+									13,
+									1.6,
+									17,
+									2.2,
+								],
+								"line-dasharray": [5, 3],
 							},
 						},
 						{
@@ -1277,6 +1559,41 @@ export default function App() {
 								"line-dasharray": [4, 2],
 							},
 						},
+						{
+							id: "binhminh-khupho-labels",
+							type: "symbol",
+							source: "binhminh-khupho-label-source",
+							minzoom: 11.0,
+							layout: {
+								"icon-image": ["get", "label_id"],
+								"icon-allow-overlap": true,
+								"icon-ignore-placement": true,
+								"icon-size": [
+									"interpolate",
+									["linear"],
+									["zoom"],
+									11,
+									0.72,
+									13,
+									0.92,
+									15.5,
+									1.0,
+								],
+							},
+							paint: {
+								"icon-opacity": [
+									"interpolate",
+									["linear"],
+									["zoom"],
+									11.0,
+									0,
+									11.6,
+									0.95,
+									16.5,
+									0.85,
+								],
+							},
+						},
 					],
 				},
 				center: [106.136138, 11.3814401], // Tọa độ trung tâm địa giới Phường Bình Minh
@@ -1303,6 +1620,16 @@ export default function App() {
 
 		map.current.on("load", async () => {
 			if (!map.current) return;
+			for (const f of BINH_MINH_KHUPHO_LABELS_GEOJSON.features) {
+				const labelId = f.properties?.label_id;
+				const tenKp = f.properties?.ten_kp;
+				if (labelId && tenKp && !map.current.hasImage(labelId)) {
+					const img = createKhuPhoLabelImage(tenKp);
+					if (img) {
+						map.current.addImage(labelId, img, { pixelRatio: 2 });
+					}
+				}
+			}
 			await ensurePinIcons(map.current);
 			ensureMarkerLayers(map.current);
 			refreshMarkers();
@@ -3260,6 +3587,7 @@ export default function App() {
 	};
 
 	const panToHomeCenter = () => {
+		setActiveKhuPhoId(null);
 		// Đưa khung nhìn về trọn vẹn địa giới Phường Bình Minh
 		map.current?.fitBounds(BINH_MINH_BOUNDS, {
 			padding: getResponsiveMapPadding(24),
@@ -3268,10 +3596,24 @@ export default function App() {
 	};
 
 	const fitToProvince = () => {
+		setActiveKhuPhoId(null);
 		// Đưa khung nhìn ra toàn cảnh Tỉnh Tây Ninh
 		map.current?.fitBounds(TAY_NINH_BOUNDS, {
 			padding: getResponsiveMapPadding(16),
 			duration: 1200,
+		});
+	};
+
+	const handleSelectKhuPho = (kp: {
+		id: string;
+		name: string;
+		bounds: [[number, number], [number, number]];
+	}) => {
+		setActiveKhuPhoId(kp.id);
+		map.current?.fitBounds(kp.bounds, {
+			padding: getResponsiveMapPadding(48),
+			maxZoom: 15.5,
+			duration: 900,
 		});
 	};
 
@@ -3695,6 +4037,9 @@ export default function App() {
 				mapStyleMode={mapStyleMode}
 				onChangeMapStyle={handleChangeMapStyle}
 				hasSatelliteMap={Boolean(mapStatus?.satellite?.isLoaded)}
+				khuPhoList={KHU_PHO_NAV_ITEMS}
+				activeKhuPhoId={activeKhuPhoId}
+				onSelectKhuPho={handleSelectKhuPho}
 			/>
 
 			<AnimatePresence>

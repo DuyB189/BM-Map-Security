@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useMemo, useRef, useState 
 import maplibregl from "maplibre-gl";
 import { MapPin, Plus, Minus, LocateFixed, Layers, Satellite } from "lucide-react";
 import binhminhBoundaryData from "../data/binhminh.json";
+import binhminhKhuPhoData from "../data/binhminh-khupho.json";
 
 export interface MapTilesContextValue {
 	tileServerUrl: string | null;
@@ -183,6 +184,10 @@ export default function MiniMapPreview({
 						type: "geojson",
 						data: binhminhBoundaryData as any,
 					},
+					"mini-khupho": {
+						type: "geojson",
+						data: binhminhKhuPhoData as any,
+					},
 				},
 				layers: [
 					{
@@ -195,6 +200,17 @@ export default function MiniMapPreview({
 						},
 					},
 					...satLayer,
+					{
+						id: "mini-khupho-line",
+						type: "line",
+						source: "mini-khupho",
+						paint: {
+							"line-color": "#4f46e5",
+							"line-width": 1.1,
+							"line-dasharray": [4, 3],
+							"line-opacity": 0.6,
+						},
+					},
 					{
 						id: "mini-boundary-line",
 						type: "line",
