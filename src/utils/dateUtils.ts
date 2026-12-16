@@ -15,9 +15,9 @@ export function getLocalDateTimeStr(date: Date = new Date()): string {
 	return `${getLocalDateStr(date)}T${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
 }
 
-/** Định dạng hiển thị ngày giờ tiếng Việt: HH:mm - DD/MM/YYYY */
+/** Định dạng hiển thị ngày giờ tiếng Việt: DD/MM/YYYY HH:mm */
 export function formatVnDateTime(date: Date = new Date()): string {
-	return `${pad2(date.getHours())}:${pad2(date.getMinutes())} - ${pad2(date.getDate())}/${pad2(date.getMonth() + 1)}/${date.getFullYear()}`;
+	return `${pad2(date.getDate())}/${pad2(date.getMonth() + 1)}/${date.getFullYear()} ${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
 }
 
 /**
@@ -48,9 +48,9 @@ export function parseFlexibleLocalDate(
 			if (!isNaN(dt.getTime())) return dt;
 		}
 
-		// 2. DD/MM/YYYY hoặc DD-MM-YYYY (kèm giờ trước hoặc sau)
+		// 2. DD/MM/YYYY hoặc DD-MM-YYYY (kèm giờ trước hoặc sau, hỗ trợ dấu '-' hoặc khoảng trắng)
 		const vnDateFirst = str.match(
-			/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})(?:\s+(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?$/,
+			/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})(?:[\s-]+(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?$/,
 		);
 		if (vnDateFirst) {
 			const [, d, m, y, hh = "0", mm = "0", ss = "0"] = vnDateFirst;
@@ -66,7 +66,7 @@ export function parseFlexibleLocalDate(
 		}
 
 		const vnTimeFirst = str.match(
-			/^(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?\s+(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/,
+			/^(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?[\s-]+(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/,
 		);
 		if (vnTimeFirst) {
 			const [, hh, mm, ss = "0", d, m, y] = vnTimeFirst;

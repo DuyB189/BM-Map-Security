@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { formatDateTime } from "../utils/date";
 import {
 	User,
 	Lock,
@@ -29,20 +30,7 @@ type AuthViewMode = "loading" | "setup" | "recovery-receipt" | "login" | "locked
 
 const formatLockTime = (iso: string | null): string => {
 	if (!iso) return "";
-	try {
-		const d = new Date(iso);
-		if (isNaN(d.getTime())) return iso;
-		return d.toLocaleString("vi-VN", {
-			hour: "2-digit",
-			minute: "2-digit",
-			second: "2-digit",
-			day: "2-digit",
-			month: "2-digit",
-			year: "numeric",
-		});
-	} catch {
-		return iso;
-	}
+	return formatDateTime(iso);
 };
 
 export default function Login({ onLogin }: LoginProps) {

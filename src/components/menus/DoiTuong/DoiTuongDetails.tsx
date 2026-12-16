@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { formatDate } from "../../../utils/date";
 import {
 	X,
 	MapPin,
@@ -281,7 +282,7 @@ export default function DoiTuongDetails({ details, onClose, vuviecList = [] }: P
 																{log.loai_su_kien}
 															</span>
 															<span className="text-[10px] font-mono font-bold text-slate-400">
-																{log.ngay}
+																{formatDate(log.ngay)}
 															</span>
 														</div>
 														<p className="text-xs text-slate-700 leading-relaxed">
@@ -329,7 +330,7 @@ export default function DoiTuongDetails({ details, onClose, vuviecList = [] }: P
 													</span>
 													<span className="text-[9px] text-slate-400 mt-0.5">
 														{vv.thoigian
-															? `Thời gian: ${new Date(vv.thoigian).toLocaleString("vi-VN")}`
+															? `Thời gian: ${formatDate(vv.thoigian)}`
 															: "Chưa cập nhật thời gian"}
 													</span>
 												</div>

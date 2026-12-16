@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { X, MapPin, Store, Edit2, Compass, User, Phone, CreditCard, Calendar, ShieldCheck, Clipboard, Check, Flame, ClipboardCheck } from 'lucide-react';
 import { evaluateLicenseStatus } from '../../../utils/gisHelpers';
+import { formatDate } from '../../../utils/date';
 
 interface Props {
   details: any;
@@ -23,9 +24,7 @@ export default function CskdDetails({ details, onClose }: Props) {
   };
 
   const handleDelete = () => {
-    if (window.confirm(`Bạn có chắc chắn muốn xóa cơ sở kinh doanh "${details.ten}" khỏi bản đồ?`)) {
-      window.dispatchEvent(new CustomEvent('delete-gis', { detail: { id: details.ten, category: 'cskd-list' } }));
-    }
+    window.dispatchEvent(new CustomEvent('delete-gis', { detail: { id: details.ten, category: 'cskd-list' } }));
   };
 
   const renderStatusBadge = (status: string) => {
@@ -164,9 +163,9 @@ export default function CskdDetails({ details, onClose }: Props) {
                   )}
                   {(details.giay_phep_antt?.ngay_cap || details.giay_phep_antt?.ngay_het_han) && (
                     <div className="text-[10px] text-slate-500">
-                      {details.giay_phep_antt?.ngay_cap ? `Cấp: ${details.giay_phep_antt.ngay_cap}` : ''}
+                      {details.giay_phep_antt?.ngay_cap ? `Cấp: ${formatDate(details.giay_phep_antt.ngay_cap)}` : ''}
                       {details.giay_phep_antt?.ngay_cap && details.giay_phep_antt?.ngay_het_han ? ' • ' : ''}
-                      {details.giay_phep_antt?.ngay_het_han ? `Hết hạn: ${details.giay_phep_antt.ngay_het_han}` : ''}
+                      {details.giay_phep_antt?.ngay_het_han ? `Hết hạn: ${formatDate(details.giay_phep_antt.ngay_het_han)}` : ''}
                     </div>
                   )}
                 </div>
@@ -186,9 +185,9 @@ export default function CskdDetails({ details, onClose }: Props) {
                   )}
                   {(details.giay_phep_pccc?.ngay_cap || details.giay_phep_pccc?.ngay_het_han) && (
                     <div className="text-[10px] text-slate-500">
-                      {details.giay_phep_pccc?.ngay_cap ? `Cấp: ${details.giay_phep_pccc.ngay_cap}` : ''}
+                      {details.giay_phep_pccc?.ngay_cap ? `Cấp: ${formatDate(details.giay_phep_pccc.ngay_cap)}` : ''}
                       {details.giay_phep_pccc?.ngay_cap && details.giay_phep_pccc?.ngay_het_han ? ' • ' : ''}
-                      {details.giay_phep_pccc?.ngay_het_han ? `Hết hạn: ${details.giay_phep_pccc.ngay_het_han}` : ''}
+                      {details.giay_phep_pccc?.ngay_het_han ? `Hết hạn: ${formatDate(details.giay_phep_pccc.ngay_het_han)}` : ''}
                     </div>
                   )}
                 </div>
@@ -208,7 +207,7 @@ export default function CskdDetails({ details, onClose }: Props) {
               {details.lich_su_kiem_tra.map((rec: any, idx: number) => (
                 <div key={rec.id || idx} className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/70 space-y-1 text-xs">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono font-bold text-[10px] text-slate-500">{rec.ngay_kiem_tra}</span>
+                    <span className="font-mono font-bold text-[10px] text-slate-500">{formatDate(rec.ngay_kiem_tra)}</span>
                     <span className={`px-2 py-0.5 rounded-md text-[10px] font-extrabold border ${
                       rec.ket_qua === 'Đạt'
                         ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
@@ -249,7 +248,7 @@ export default function CskdDetails({ details, onClose }: Props) {
                   <Calendar className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
                   <div>
                     <span className="text-[9px] uppercase font-bold text-slate-400 tracking-wider block">Ngày sinh</span>
-                    <span className="font-semibold text-slate-700">{details.chu_ngaysinh}</span>
+                    <span className="font-semibold text-slate-700">{formatDate(details.chu_ngaysinh)}</span>
                   </div>
                 </div>
               )}
@@ -313,7 +312,7 @@ export default function CskdDetails({ details, onClose }: Props) {
                   <Calendar className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
                   <div>
                     <span className="text-[9px] uppercase font-bold text-slate-400 tracking-wider block">Ngày sinh</span>
-                    <span className="font-semibold text-slate-700">{details.quan_ly_ngaysinh}</span>
+                    <span className="font-semibold text-slate-700">{formatDate(details.quan_ly_ngaysinh)}</span>
                   </div>
                 </div>
               )}

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { formatDateTime } from "../utils/date";
 import {
 	X,
 	History,
@@ -44,19 +45,7 @@ type LogFilterCategory =
 
 const formatFullTimestamp = (iso: string): string => {
 	if (!iso) return "";
-	try {
-		const d = new Date(iso);
-		if (isNaN(d.getTime())) return iso;
-		const hh = String(d.getHours()).padStart(2, "0");
-		const mm = String(d.getMinutes()).padStart(2, "0");
-		const ss = String(d.getSeconds()).padStart(2, "0");
-		const dd = String(d.getDate()).padStart(2, "0");
-		const mo = String(d.getMonth() + 1).padStart(2, "0");
-		const yyyy = d.getFullYear();
-		return `${hh}:${mm}:${ss} - ${dd}/${mo}/${yyyy}`;
-	} catch {
-		return iso;
-	}
+	return formatDateTime(iso);
 };
 
 const getEventMeta = (eventType: SystemAuditLog["eventType"]) => {

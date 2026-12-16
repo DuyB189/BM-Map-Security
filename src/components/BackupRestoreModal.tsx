@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
+import { formatDateTime } from "../utils/date";
 import { motion, AnimatePresence } from "motion/react";
 import {
 	X,
@@ -64,11 +65,7 @@ function formatBytes(bytes: number): string {
 }
 
 function formatDateTimeVi(iso?: string): string {
-	if (!iso) return "—";
-	const d = new Date(iso);
-	if (isNaN(d.getTime())) return iso;
-	const pad = (n: number) => String(n).padStart(2, "0");
-	return `${pad(d.getHours())}:${pad(d.getMinutes())} - ${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
+	return formatDateTime(iso, "—");
 }
 
 function getSnapshotReasonBadge(reason: string) {

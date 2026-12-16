@@ -46,6 +46,7 @@ import {
 import { GISData } from "../types";
 import { formatDate } from "../utils/date";
 import { parseFlexibleLocalDate, getLocalDateStr } from "../utils/dateUtils";
+import VietnameseDatePicker from "./VietnameseDatePicker";
 import { authService, getCategoryDisplayName } from "../utils/authService";
 import { evaluateLicenseStatus } from "../utils/gisHelpers";
 import { appConfirm } from "./AppConfirmModal";
@@ -720,7 +721,7 @@ export default function DataCatalogModal({
 		const title = getPrimaryTitle(item, activeTarget);
 		const ok = await appConfirm(
 			`Bạn có chắc chắn muốn xóa bản ghi "${title}" khỏi danh mục ${activeConfig.shortTitle}?`,
-			{ confirmText: "Xóa", cancelText: "Hủy", danger: true },
+			{ confirmText: "Xóa", cancelText: "Hủy", danger: true, requireText: "xóa" },
 		);
 		if (ok) {
 			const key = getRecordKey(item, activeTarget);
@@ -737,7 +738,7 @@ export default function DataCatalogModal({
 		if (selectedIds.size === 0) return;
 		const ok = await appConfirm(
 			`Xác nhận xóa vĩnh viễn ${selectedIds.size} bản ghi đã chọn trong danh mục "${activeConfig.shortTitle}"?`,
-			{ confirmText: "Xóa vĩnh viễn", cancelText: "Hủy", danger: true },
+			{ confirmText: "Xóa vĩnh viễn", cancelText: "Hủy", danger: true, requireText: "xóa" },
 		);
 		if (ok) {
 			onBulkDelete(Array.from(selectedIds), activeTarget);
@@ -851,12 +852,12 @@ export default function DataCatalogModal({
 						: 0,
 					"Giấy phép liên quan": item.giay_phep || "",
 					"Họ tên chủ": item.chu_co_so || "",
-					"Ngày sinh chủ": item.chu_ngaysinh || "",
+					"Ngày sinh chủ": item.chu_ngaysinh ? formatDate(item.chu_ngaysinh) : "",
 					"CCCD chủ": item.chu_cccd || "",
 					"SĐT chủ": item.chu_sdt || "",
 					"Địa chỉ chủ": item.chu_diachi || "",
 					"Họ tên quản lý": item.quan_ly || "",
-					"Ngày sinh quản lý": item.quan_ly_ngaysinh || "",
+					"Ngày sinh quản lý": item.quan_ly_ngaysinh ? formatDate(item.quan_ly_ngaysinh) : "",
 					"CCCD quản lý": item.quan_ly_cccd || "",
 					"SĐT quản lý": item.quan_ly_sdt || "",
 					"Địa chỉ quản lý": item.quan_ly_diachi || "",
@@ -1188,26 +1189,30 @@ export default function DataCatalogModal({
 						</div>
 
 						{/* Custom Date Range Filter (Từ ngày - Đến ngày) (1.2.b) */}
-						<div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5">
-							<span className="text-[10px] font-bold text-slate-400 uppercase">
+						<div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1">
+							<span className="text-[10px] font-bold text-slate-400 uppercase shrink-0">
 								Từ
 							</span>
-							<input
-								type="date"
+							<VietnameseDatePicker
+								mode="date"
+								compact
 								value={dateFrom}
-								onChange={(e) => setDateFrom(e.target.value)}
-								className="bg-transparent text-xs font-semibold text-slate-700 outline-none cursor-pointer"
+								onChange={setDateFrom}
+								placeholder="dd/mm/yyyy"
 								title="Lọc từ ngày"
+								className="w-[126px]"
 							/>
-							<span className="text-[10px] font-bold text-slate-400 uppercase">
+							<span className="text-[10px] font-bold text-slate-400 uppercase shrink-0">
 								Đến
 							</span>
-							<input
-								type="date"
+							<VietnameseDatePicker
+								mode="date"
+								compact
 								value={dateTo}
-								onChange={(e) => setDateTo(e.target.value)}
-								className="bg-transparent text-xs font-semibold text-slate-700 outline-none cursor-pointer"
+								onChange={setDateTo}
+								placeholder="dd/mm/yyyy"
 								title="Lọc đến ngày"
+								className="w-[126px]"
 							/>
 						</div>
 
@@ -1910,7 +1915,9 @@ export default function DataCatalogModal({
 										},
 										{
 											label: "Ngày sinh chủ cơ sở",
-											val: inspectedItem.chu_ngaysinh,
+											val: inspectedItem.chu_ngaysinh
+												? formatDate(inspectedItem.chu_ngaysinh)
+												: "",
 										},
 										{
 											label: "CCCD chủ cơ sở",
@@ -1924,7 +1931,9 @@ export default function DataCatalogModal({
 										{ label: "Người quản lý", val: inspectedItem.quan_ly },
 										{
 											label: "Ngày sinh quản lý",
-											val: inspectedItem.quan_ly_ngaysinh,
+											val: inspectedItem.quan_ly_ngaysinh
+												? formatDate(inspectedItem.quan_ly_ngaysinh)
+												: "",
 										},
 										{
 											label: "CCCD quản lý",
@@ -2033,7 +2042,7 @@ export default function DataCatalogModal({
 																		{log.loai_su_kien}
 																	</span>
 																	<span className="text-[10px] font-mono text-slate-400">
-																		{log.ngay}
+																		{formatDate(log.ngay)}
 																	</span>
 																</div>
 																<p className="text-[11px] text-slate-700 leading-relaxed">
@@ -2106,10 +2115,10 @@ export default function DataCatalogModal({
 																?.ngay_het_han && (
 																<div className="text-[10px] text-slate-400">
 																	Hết hạn:{" "}
-																	{
+																	{formatDate(
 																		inspectedItem.giay_phep_antt
-																			.ngay_het_han
-																	}
+																			.ngay_het_han,
+																	)}
 																</div>
 															)}
 														</div>
@@ -2128,10 +2137,10 @@ export default function DataCatalogModal({
 																?.ngay_het_han && (
 																<div className="text-[10px] text-slate-400">
 																	Hết hạn:{" "}
-																	{
+																	{formatDate(
 																		inspectedItem.giay_phep_pccc
-																			.ngay_het_han
-																	}
+																			.ngay_het_han,
+																	)}
 																</div>
 															)}
 														</div>
@@ -2160,7 +2169,7 @@ export default function DataCatalogModal({
 															className="p-2 bg-white rounded-lg border border-pink-100 space-y-0.5">
 															<div className="flex items-center justify-between">
 																<span className="font-mono text-[10px] text-slate-500">
-																	{rec.ngay_kiem_tra}
+																	{formatDate(rec.ngay_kiem_tra)}
 																</span>
 																<span className="font-extrabold text-[10px] text-pink-700">
 																	{rec.ket_qua}

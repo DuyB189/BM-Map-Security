@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { formatDateTime } from "../utils/date";
 import {
 	X,
 	Users,
@@ -36,19 +37,7 @@ interface UserManagementModalProps {
 
 const formatCreatedDate = (iso: string): string => {
 	if (!iso) return "—";
-	try {
-		const d = new Date(iso);
-		if (isNaN(d.getTime())) return iso;
-		return d.toLocaleDateString("vi-VN", {
-			day: "2-digit",
-			month: "2-digit",
-			year: "numeric",
-			hour: "2-digit",
-			minute: "2-digit",
-		});
-	} catch {
-		return iso;
-	}
+	return formatDateTime(iso, "—");
 };
 
 export default function UserManagementModal({
@@ -148,6 +137,12 @@ export default function UserManagementModal({
 			return;
 		}
 
+		const confirmed = await appConfirm(
+			`Xác nhận thêm mới tài khoản "${cleanUser}" (${newFullName.trim() || cleanUser})?`,
+			{ confirmText: "Thêm mới", cancelText: "Hủy", requireText: "thêm mới" },
+		);
+		if (!confirmed) return;
+
 		setIsCreating(true);
 		try {
 			const res = await authService.createUser({
@@ -193,6 +188,11 @@ export default function UserManagementModal({
 			showToast("Tài khoản Cán bộ phải được cấp ít nhất 1 danh mục.", true);
 			return;
 		}
+		const confirmed = await appConfirm(
+			`Xác nhận cập nhật phân quyền cho tài khoản "${username}"?`,
+			{ confirmText: "Cập nhật", cancelText: "Hủy", requireText: ["cập nhật", "sửa"] },
+		);
+		if (!confirmed) return;
 		const res = await authService.updateUser({
 			username,
 			role: permRole,
@@ -209,6 +209,13 @@ export default function UserManagementModal({
 
 	const handleToggleActive = async (user: ManagedUserAccount) => {
 		const nextActive = !user.isActive;
+		const confirmed = await appConfirm(
+			nextActive
+				? `Xác nhận kích hoạt lại tài khoản "${user.username}"?`
+				: `Xác nhận tạm khóa tài khoản "${user.username}"?`,
+			{ confirmText: "Cập nhật", cancelText: "Hủy", requireText: ["cập nhật", "sửa"] },
+		);
+		if (!confirmed) return;
 		const res = await authService.updateUser({
 			username: user.username,
 			isActive: nextActive,
@@ -226,6 +233,11 @@ export default function UserManagementModal({
 	};
 
 	const handleUnlockUser = async (user: ManagedUserAccount) => {
+		const confirmed = await appConfirm(
+			`Xác nhận mở khóa đăng nhập cho tài khoản "${user.username}"?`,
+			{ confirmText: "Cập nhật", cancelText: "Hủy", requireText: ["cập nhật", "sửa"] },
+		);
+		if (!confirmed) return;
 		const res = await authService.updateUser({
 			username: user.username,
 			unlock: true,
@@ -243,6 +255,11 @@ export default function UserManagementModal({
 			showToast("Mật khẩu mới phải có ít nhất 6 ký tự.", true);
 			return;
 		}
+		const confirmed = await appConfirm(
+			`Xác nhận cập nhật mật khẩu mới cho tài khoản "${username}"?`,
+			{ confirmText: "Cập nhật", cancelText: "Hủy", requireText: ["cập nhật", "sửa"] },
+		);
+		if (!confirmed) return;
 		const res = await authService.updateUser({
 			username,
 			newPassword: resetPassValue,
@@ -260,7 +277,7 @@ export default function UserManagementModal({
 	const handleDeleteUser = async (user: ManagedUserAccount) => {
 		const ok = await appConfirm(
 			`Bạn có chắc chắn muốn xóa tài khoản "${user.username}" (${user.fullName})?\n\nLưu ý: Toàn bộ đối tượng GIS đã thêm và nhật ký lịch sử của tài khoản này vẫn được giữ nguyên vết trong hệ thống.`,
-			{ confirmText: "Xóa tài khoản", cancelText: "Hủy", danger: true },
+			{ confirmText: "Xóa tài khoản", cancelText: "Hủy", danger: true, requireText: "xóa" },
 		);
 		if (!ok) {
 			return;

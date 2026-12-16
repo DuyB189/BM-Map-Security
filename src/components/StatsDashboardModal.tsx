@@ -27,6 +27,8 @@ import {
 } from "lucide-react";
 import { GISData } from "../types";
 import { parseFlexibleLocalDate, formatVnDateTime, getLocalDateStr } from "../utils/dateUtils";
+import { formatDate } from "../utils/date";
+import VietnameseDatePicker from "./VietnameseDatePicker";
 import { authService } from "../utils/authService";
 
 interface StatsDashboardModalProps {
@@ -59,12 +61,17 @@ export default function StatsDashboardModal({
 	onSelectItem,
 }: StatsDashboardModalProps) {
 	const [systemNow, setSystemNow] = useState<Date>(() => new Date());
-	const [periodType, setPeriodType] = useState<"month" | "quarter" | "year">("month");
+	const [periodType, setPeriodType] = useState<"month" | "quarter" | "year" | "range">("month");
 	const [selectedYear, setSelectedYear] = useState<number>(() => new Date().getFullYear());
 	const [selectedMonth, setSelectedMonth] = useState<number>(() => new Date().getMonth() + 1);
 	const [selectedQuarter, setSelectedQuarter] = useState<number>(
 		() => Math.floor(new Date().getMonth() / 3) + 1,
 	);
+	const [customFromDate, setCustomFromDate] = useState<string>(() => {
+		const now = new Date();
+		return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-01`;
+	});
+	const [customToDate, setCustomToDate] = useState<string>(() => getLocalDateStr(new Date()));
 	const [trendEntity, setTrendEntity] = useState<"vuviec" | "doituong" | "diemnong" | "cskd">(
 		"vuviec",
 	);
@@ -77,6 +84,10 @@ export default function StatsDashboardModal({
 		setSelectedYear(now.getFullYear());
 		setSelectedMonth(now.getMonth() + 1);
 		setSelectedQuarter(Math.floor(now.getMonth() / 3) + 1);
+		setCustomFromDate((prev) =>
+			prev || `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-01`,
+		);
+		setCustomToDate((prev) => prev || getLocalDateStr(now));
 
 		const timer = window.setInterval(() => {
 			setSystemNow(new Date());
@@ -87,12 +98,20 @@ export default function StatsDashboardModal({
 	const resetToCurrentPeriod = () => {
 		const now = new Date();
 		setSystemNow(now);
+		if (periodType === "range") {
+			setPeriodType("month");
+		}
 		setSelectedYear(now.getFullYear());
 		setSelectedMonth(now.getMonth() + 1);
 		setSelectedQuarter(Math.floor(now.getMonth() / 3) + 1);
+		setCustomFromDate(
+			`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-01`,
+		);
+		setCustomToDate(getLocalDateStr(now));
 	};
 
 	const isViewingCurrentPeriod = useMemo(() => {
+		if (periodType === "range") return false;
 		const curY = systemNow.getFullYear();
 		const curM = systemNow.getMonth() + 1;
 		const curQ = Math.floor(systemNow.getMonth() / 3) + 1;
@@ -123,7 +142,8 @@ export default function StatsDashboardModal({
 		filterByPeriod: boolean = true,
 		customYear?: number,
 		customVal?: number,
-		customPeriodType?: "month" | "quarter" | "year",
+		customPeriodType?: "month" | "quarter" | "year" | "range",
+		usePrevRange: boolean = false,
 	) => {
 		let items = rawItems;
 		if (filterByPeriod) {
@@ -137,9 +157,15 @@ export default function StatsDashboardModal({
 						: pType === "quarter"
 							? selectedQuarter
 							: selectedYear;
+			const rangeBounds =
+				pType === "range"
+					? usePrevRange
+						? prevPeriodInfo.prevRangeBounds
+						: customRangeBounds
+					: undefined;
 			items = rawItems.filter((item) => {
 				const itemDate = getItemDate(item);
-				return isItemInPeriod(itemDate, pType, year, val);
+				return isItemInPeriod(itemDate, pType, year, val, rangeBounds);
 			});
 		}
 		setListSearch("");
@@ -235,7 +261,7 @@ export default function StatsDashboardModal({
 					<span
 						key="time"
 						className="text-[9px] text-slate-500 bg-slate-50 border border-slate-200 px-1.5 py-0.5 rounded">
-						{parsedTime ? parsedTime.toLocaleString("vi-VN") : item.thoigian}
+						{parsedTime ? formatVnDateTime(parsedTime) : item.thoigian}
 					</span>,
 				);
 			}
@@ -400,25 +426,107 @@ export default function StatsDashboardModal({
 		return <div className="flex flex-wrap items-center gap-1.5 mt-1">{metaItems}</div>;
 	};
 
-	// Helper: Dynamically generate year list from 2020 to current system year + 1
+	// Tự động sinh danh sách năm theo đồng hồ hệ thống (+2 năm liền kề) và dữ liệu thực tế
 	const yearsList = useMemo(() => {
 		const currentYear = systemNow.getFullYear();
-		const maxYear = Math.max(currentYear + 1, selectedYear);
-		const list = [];
-		for (let y = 2020; y <= maxYear; y++) {
+		let earliestDataYear = currentYear;
+		let latestDataYear = currentYear;
+
+		const allGroups = [data.vuviec, data.doituong, data.diemnong, data.cskd];
+		for (const list of allGroups) {
+			for (const item of list) {
+				const dt = getItemDate(item);
+				if (!dt) continue;
+				const y = dt.getFullYear();
+				if (y >= 1990 && y <= 2100) {
+					if (y < earliestDataYear) earliestDataYear = y;
+					if (y > latestDataYear) latestDataYear = y;
+				}
+			}
+		}
+
+		const minYear = Math.min(2020, earliestDataYear, selectedYear);
+		const maxYear = Math.max(currentYear + 2, latestDataYear, selectedYear);
+		const list: number[] = [];
+		for (let y = minYear; y <= maxYear; y++) {
 			list.push(y);
 		}
 		return list;
-	}, [systemNow, selectedYear]);
+	}, [systemNow, selectedYear, data.vuviec, data.doituong, data.diemnong, data.cskd]);
+
+	// Biên khoảng thời gian tùy chọn (Từ ngày - Đến ngày)
+	const customRangeBounds = useMemo(() => {
+		const fromParsed = customFromDate ? parseFlexibleLocalDate(customFromDate) : null;
+		const toParsed = customToDate ? parseFlexibleLocalDate(customToDate) : null;
+
+		let fromTime = fromParsed
+			? new Date(
+					fromParsed.getFullYear(),
+					fromParsed.getMonth(),
+					fromParsed.getDate(),
+					0,
+					0,
+					0,
+					0,
+				).getTime()
+			: null;
+		let toTime = toParsed
+			? new Date(
+					toParsed.getFullYear(),
+					toParsed.getMonth(),
+					toParsed.getDate(),
+					23,
+					59,
+					59,
+					999,
+				).getTime()
+			: null;
+
+		if (fromTime !== null && toTime !== null && fromTime > toTime) {
+			fromTime = new Date(
+				toParsed!.getFullYear(),
+				toParsed!.getMonth(),
+				toParsed!.getDate(),
+				0,
+				0,
+				0,
+				0,
+			).getTime();
+			toTime = new Date(
+				fromParsed!.getFullYear(),
+				fromParsed!.getMonth(),
+				fromParsed!.getDate(),
+				23,
+				59,
+				59,
+				999,
+			).getTime();
+		}
+
+		return {
+			fromTime,
+			toTime,
+			fromDate: fromTime !== null ? new Date(fromTime) : null,
+			toDate: toTime !== null ? new Date(toTime) : null,
+		};
+	}, [customFromDate, customToDate]);
 
 	// Helper: check if item is in specified period (Local Time)
 	const isItemInPeriod = (
 		itemDate: Date | null,
-		type: "month" | "quarter" | "year",
+		type: "month" | "quarter" | "year" | "range",
 		year: number,
 		val: number,
+		bounds?: { fromTime: number | null; toTime: number | null } | null,
 	): boolean => {
 		if (!itemDate) return false;
+		if (type === "range") {
+			const b = bounds ?? customRangeBounds;
+			const t = itemDate.getTime();
+			if (b.fromTime !== null && t < b.fromTime) return false;
+			if (b.toTime !== null && t > b.toTime) return false;
+			return true;
+		}
 		const itemYear = itemDate.getFullYear();
 		if (type === "year") {
 			return itemYear === year;
@@ -434,6 +542,36 @@ export default function StatsDashboardModal({
 
 	// Comparison baseline logic
 	const prevPeriodInfo = useMemo(() => {
+		if (periodType === "range") {
+			if (customRangeBounds.fromTime !== null && customRangeBounds.toTime !== null) {
+				const spanMs = customRangeBounds.toTime - customRangeBounds.fromTime + 1;
+				const prevToTime = customRangeBounds.fromTime - 1;
+				const prevFromTime = customRangeBounds.fromTime - spanMs;
+				return {
+					prevYear: selectedYear,
+					prevVal: 0,
+					hasComparison: true,
+					prevRangeBounds: {
+						fromTime: prevFromTime,
+						toTime: prevToTime,
+						fromDate: new Date(prevFromTime),
+						toDate: new Date(prevToTime),
+					},
+				};
+			}
+			return {
+				prevYear: selectedYear,
+				prevVal: 0,
+				hasComparison: false,
+				prevRangeBounds: null as {
+					fromTime: number;
+					toTime: number;
+					fromDate: Date;
+					toDate: Date;
+				} | null,
+			};
+		}
+
 		let prevYear = selectedYear;
 		let prevVal = periodType === "month" ? selectedMonth : selectedQuarter;
 
@@ -453,9 +591,19 @@ export default function StatsDashboardModal({
 			prevYear = selectedYear - 1;
 		}
 
-		const hasComparison = prevYear >= 2020;
-		return { prevYear, prevVal, hasComparison };
-	}, [periodType, selectedYear, selectedMonth, selectedQuarter]);
+		const hasComparison = prevYear >= (yearsList[0] ?? 2020);
+		return {
+			prevYear,
+			prevVal,
+			hasComparison,
+			prevRangeBounds: null as {
+				fromTime: number;
+				toTime: number;
+				fromDate: Date;
+				toDate: Date;
+			} | null,
+		};
+	}, [periodType, selectedYear, selectedMonth, selectedQuarter, customRangeBounds, yearsList]);
 
 	// Process core metrics based purely on real database
 	const stats = useMemo(() => {
@@ -470,7 +618,7 @@ export default function StatsDashboardModal({
 
 			items.forEach((item) => {
 				const itemDate = getItemDate(item);
-				if (isItemInPeriod(itemDate, periodType, year, val)) {
+				if (isItemInPeriod(itemDate, periodType, year, val, customRangeBounds)) {
 					current++;
 				} else if (
 					prevPeriodInfo.hasComparison &&
@@ -479,6 +627,7 @@ export default function StatsDashboardModal({
 						periodType,
 						prevPeriodInfo.prevYear,
 						prevPeriodInfo.prevVal,
+						prevPeriodInfo.prevRangeBounds,
 					)
 				) {
 					prevPeriod++;
@@ -508,7 +657,7 @@ export default function StatsDashboardModal({
 				tuyenduong: data.tuyenduong.length,
 			},
 		};
-	}, [data, periodType, selectedYear, selectedMonth, selectedQuarter, prevPeriodInfo]);
+	}, [data, periodType, selectedYear, selectedMonth, selectedQuarter, prevPeriodInfo, customRangeBounds]);
 
 	// Distribution chart of Vụ việc categories filtered by period
 	const vuviecDistribution = useMemo(() => {
@@ -542,7 +691,7 @@ export default function StatsDashboardModal({
 			}))
 			.sort((a, b) => b.value - a.value)
 			.slice(0, 5); // top 5
-	}, [data.vuviec, periodType, selectedYear, selectedMonth, selectedQuarter]);
+	}, [data.vuviec, periodType, selectedYear, selectedMonth, selectedQuarter, customRangeBounds]);
 
 	const totalIncidentsInPeriod = useMemo(() => {
 		return vuviecDistribution.reduce((sum, item) => sum + item.value, 0);
@@ -607,6 +756,10 @@ export default function StatsDashboardModal({
 			m = selectedMonth;
 		} else if (periodType === "quarter") {
 			m = selectedQuarter * 3;
+		} else if (periodType === "range") {
+			const anchor = customRangeBounds.toDate ?? systemNow;
+			y = anchor.getFullYear();
+			m = anchor.getMonth() + 1;
 		} else {
 			const currentYear = systemNow.getFullYear();
 			if (selectedYear === currentYear) {
@@ -645,7 +798,7 @@ export default function StatsDashboardModal({
 				month: mInfo.month,
 			};
 		});
-	}, [data, selectedYear, selectedMonth, selectedQuarter, periodType, trendEntity, systemNow]);
+	}, [data, selectedYear, selectedMonth, selectedQuarter, periodType, trendEntity, systemNow, customRangeBounds]);
 
 	// Generate trend line path for SVG (Flat straight segmented line)
 	const trendLineProps = useMemo(() => {
@@ -687,7 +840,7 @@ export default function StatsDashboardModal({
 		const daGiaiQuyet = inPeriod.filter((v) => v.trangthai === "Đã giải quyết").length;
 		const khac = Math.max(0, inPeriod.length - moi - dangXuLy - daGiaiQuyet);
 		return { total: inPeriod.length, moi, dangXuLy, daGiaiQuyet, khac, items: inPeriod };
-	}, [data.vuviec, periodType, selectedYear, selectedMonth, selectedQuarter]);
+	}, [data.vuviec, periodType, selectedYear, selectedMonth, selectedQuarter, customRangeBounds]);
 
 	if (!show) return null;
 
@@ -722,6 +875,14 @@ export default function StatsDashboardModal({
 	const maxCompValue = Math.max(...compChartData.flatMap((d) => [d.cur, d.prev]), 5);
 
 	const getPrevPeriodLabel = () => {
+		if (periodType === "range") {
+			if (prevPeriodInfo.prevRangeBounds) {
+				const fromStr = formatDate(getLocalDateStr(prevPeriodInfo.prevRangeBounds.fromDate));
+				const toStr = formatDate(getLocalDateStr(prevPeriodInfo.prevRangeBounds.toDate));
+				return `${fromStr} - ${toStr}`;
+			}
+			return "Kỳ trước";
+		}
 		if (periodType === "month") {
 			const pMonth = selectedMonth === 1 ? 12 : selectedMonth - 1;
 			const pYear = selectedMonth === 1 ? selectedYear - 1 : selectedYear;
@@ -736,6 +897,18 @@ export default function StatsDashboardModal({
 	};
 
 	const getCurrentPeriodLabel = () => {
+		if (periodType === "range") {
+			const fromStr = customRangeBounds.fromDate
+				? formatDate(getLocalDateStr(customRangeBounds.fromDate))
+				: "";
+			const toStr = customRangeBounds.toDate
+				? formatDate(getLocalDateStr(customRangeBounds.toDate))
+				: "";
+			if (fromStr && toStr) return `Từ ${fromStr} đến ${toStr}`;
+			if (fromStr) return `Từ ngày ${fromStr}`;
+			if (toStr) return `Đến ngày ${toStr}`;
+			return "Toàn thời gian";
+		}
 		if (periodType === "month") return `Tháng ${selectedMonth}/${selectedYear}`;
 		if (periodType === "quarter") return `Quý ${selectedQuarter}/${selectedYear}`;
 		return `Năm ${selectedYear}`;
@@ -852,7 +1025,7 @@ export default function StatsDashboardModal({
 			STT: idx + 1,
 			"Tên vụ việc": v.loai || "",
 			"Trạng thái": v.trangthai || "Mới",
-			"Thời gian": v.thoigian || "",
+			"Thời gian": v.thoigian ? formatDate(v.thoigian) : "",
 			"Địa chỉ": v.diachi || "",
 			"Kết quả": v.ketqua || "",
 			"Nhóm hồ sơ": v.groupId || "",
@@ -1107,61 +1280,95 @@ export default function StatsDashboardModal({
 									className={`px-3 py-1 rounded-md text-[11px] font-bold transition-all cursor-pointer ${periodType === "year" ? "bg-white text-sky-600 shadow-sm" : "text-slate-500 hover:text-slate-700"}`}>
 									Theo Năm
 								</button>
+								<button
+									onClick={() => setPeriodType("range")}
+									className={`px-3 py-1 rounded-md text-[11px] font-bold transition-all cursor-pointer ${periodType === "range" ? "bg-white text-sky-600 shadow-sm" : "text-slate-500 hover:text-slate-700"}`}>
+									Từ ngày - Đến ngày
+								</button>
 							</div>
 
-							{/* Date Selection dropdowns */}
-							<div className="flex items-center gap-1 bg-slate-50 border border-slate-100 px-2.5 py-1 rounded-lg">
-								<Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0 mr-1" />
+							{/* Date Selection dropdowns or Custom Range */}
+							{periodType === "range" ? (
+								<div className="flex flex-wrap items-center gap-1.5 bg-slate-50 border border-slate-100 px-2.5 py-1 rounded-lg">
+									<span className="text-[10px] font-bold text-slate-400 uppercase shrink-0">
+										Từ
+									</span>
+									<VietnameseDatePicker
+										mode="date"
+										compact
+										value={customFromDate}
+										onChange={setCustomFromDate}
+										placeholder="dd/mm/yyyy"
+										title="Thống kê từ ngày"
+										className="w-[126px]"
+									/>
+									<span className="text-[10px] font-bold text-slate-400 uppercase shrink-0">
+										Đến
+									</span>
+									<VietnameseDatePicker
+										mode="date"
+										compact
+										value={customToDate}
+										onChange={setCustomToDate}
+										placeholder="dd/mm/yyyy"
+										title="Thống kê đến ngày"
+										className="w-[126px]"
+									/>
+								</div>
+							) : (
+								<div className="flex items-center gap-1 bg-slate-50 border border-slate-100 px-2.5 py-1 rounded-lg">
+									<Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0 mr-1" />
 
-								{periodType === "month" && (
-									<>
-										<select
-											className="text-[11px] font-bold text-slate-600 bg-transparent outline-none cursor-pointer border-0 p-0 pr-1"
-											value={selectedMonth}
-											onChange={(e) =>
-												setSelectedMonth(parseInt(e.target.value))
-											}>
-											{Array.from({ length: 12 }, (_, i) => i + 1).map(
-												(m) => (
-													<option key={m} value={m}>
-														Tháng {m}
+									{periodType === "month" && (
+										<>
+											<select
+												className="text-[11px] font-bold text-slate-600 bg-transparent outline-none cursor-pointer border-0 p-0 pr-1"
+												value={selectedMonth}
+												onChange={(e) =>
+													setSelectedMonth(parseInt(e.target.value))
+												}>
+												{Array.from({ length: 12 }, (_, i) => i + 1).map(
+													(m) => (
+														<option key={m} value={m}>
+															Tháng {m}
+														</option>
+													),
+												)}
+											</select>
+											<span className="text-slate-300 text-[9px] mx-0.5">|</span>
+										</>
+									)}
+
+									{periodType === "quarter" && (
+										<>
+											<select
+												className="text-[11px] font-bold text-slate-600 bg-transparent outline-none cursor-pointer border-0 p-0 pr-1"
+												value={selectedQuarter}
+												onChange={(e) =>
+													setSelectedQuarter(parseInt(e.target.value))
+												}>
+												{[1, 2, 3, 4].map((q) => (
+													<option key={q} value={q}>
+														Quý {q}
 													</option>
-												),
-											)}
-										</select>
-										<span className="text-slate-300 text-[9px] mx-0.5">|</span>
-									</>
-								)}
+												))}
+											</select>
+											<span className="text-slate-300 text-[9px] mx-0.5">|</span>
+										</>
+									)}
 
-								{periodType === "quarter" && (
-									<>
-										<select
-											className="text-[11px] font-bold text-slate-600 bg-transparent outline-none cursor-pointer border-0 p-0 pr-1"
-											value={selectedQuarter}
-											onChange={(e) =>
-												setSelectedQuarter(parseInt(e.target.value))
-											}>
-											{[1, 2, 3, 4].map((q) => (
-												<option key={q} value={q}>
-													Quý {q}
-												</option>
-											))}
-										</select>
-										<span className="text-slate-300 text-[9px] mx-0.5">|</span>
-									</>
-								)}
-
-								<select
-									className="text-[11px] font-bold text-slate-600 bg-transparent outline-none cursor-pointer border-0 p-0"
-									value={selectedYear}
-									onChange={(e) => setSelectedYear(parseInt(e.target.value))}>
-									{yearsList.map((y) => (
-										<option key={y} value={y}>
-											Năm {y}
-										</option>
-									))}
-								</select>
-							</div>
+									<select
+										className="text-[11px] font-bold text-slate-600 bg-transparent outline-none cursor-pointer border-0 p-0"
+										value={selectedYear}
+										onChange={(e) => setSelectedYear(parseInt(e.target.value))}>
+										{yearsList.map((y) => (
+											<option key={y} value={y}>
+												Năm {y}
+											</option>
+										))}
+									</select>
+								</div>
+							)}
 						</div>
 					</div>
 
@@ -1807,6 +2014,8 @@ export default function StatsDashboardModal({
 																	true,
 																	prevPeriodInfo.prevYear,
 																	prevPeriodInfo.prevVal,
+																	undefined,
+																	periodType === "range",
 																);
 															}
 														}}

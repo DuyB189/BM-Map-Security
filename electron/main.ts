@@ -243,6 +243,8 @@ ipcMain.on("db:log-debug", (_event, logData) => {
 // --------- 100% Offline MBTiles Database and Custom Protocol Setup ---------
 let mbtilesDb: SQLiteDatabaseSync | null = null;
 let mbtilesStmt: any = null;
+let satelliteMbtilesDb: SQLiteDatabaseSync | null = null;
+let satelliteMbtilesStmt: any = null;
 
 const getMbtilesPath = () => {
 	const userData = app.getPath("userData");
@@ -250,6 +252,43 @@ const getMbtilesPath = () => {
 		fs.mkdirSync(userData, { recursive: true });
 	}
 	return path.join(userData, "phuongbinhminh.mbtiles");
+};
+
+const getSatelliteMbtilesPath = () => {
+	const userData = app.getPath("userData");
+	if (!fs.existsSync(userData)) {
+		fs.mkdirSync(userData, { recursive: true });
+	}
+	return path.join(userData, "phuongbinhminh_satellite.mbtiles");
+};
+
+const detectTileMimeType = (buf: Uint8Array): string => {
+	if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
+		return "image/jpeg";
+	}
+	if (
+		buf.length >= 4 &&
+		buf[0] === 0x89 &&
+		buf[1] === 0x50 &&
+		buf[2] === 0x4e &&
+		buf[3] === 0x47
+	) {
+		return "image/png";
+	}
+	if (
+		buf.length >= 12 &&
+		buf[0] === 0x52 &&
+		buf[1] === 0x49 &&
+		buf[2] === 0x46 &&
+		buf[3] === 0x46 &&
+		buf[8] === 0x57 &&
+		buf[9] === 0x45 &&
+		buf[10] === 0x42 &&
+		buf[11] === 0x50
+	) {
+		return "image/webp";
+	}
+	return "image/png";
 };
 
 const initMbtilesDb = (filePath: string): boolean => {
@@ -273,6 +312,34 @@ const initMbtilesDb = (filePath: string): boolean => {
 		}
 	} catch (err) {
 		console.error("[Offline Map] Failed to open MBTiles SQLite database:", err);
+		return false;
+	}
+};
+
+const initSatelliteMbtilesDb = (filePath: string): boolean => {
+	try {
+		if (satelliteMbtilesDb) {
+			satelliteMbtilesDb.close();
+			satelliteMbtilesDb = null;
+			satelliteMbtilesStmt = null;
+		}
+
+		if (fs.existsSync(filePath)) {
+			satelliteMbtilesDb = new DatabaseSync(filePath, { readOnly: true });
+			satelliteMbtilesStmt = satelliteMbtilesDb.prepare(
+				"SELECT tile_data FROM tiles WHERE zoom_level = ? AND tile_column = ? AND tile_row = ?",
+			);
+			console.log(
+				"[Offline Satellite Map] Opened MBTiles SQLite database successfully at:",
+				filePath,
+			);
+			return true;
+		} else {
+			console.warn("[Offline Satellite Map] MBTiles file not found at:", filePath);
+			return false;
+		}
+	} catch (err) {
+		console.error("[Offline Satellite Map] Failed to open MBTiles SQLite database:", err);
 		return false;
 	}
 };
@@ -330,13 +397,66 @@ const setupMbtilesFile = () => {
 	}
 };
 
+const setupSatelliteMbtilesFile = () => {
+	const targetPath = getSatelliteMbtilesPath();
+
+	const defaultSatPath = app.isPackaged
+		? path.join(process.resourcesPath, "phuongbinhminh_satellite.mbtiles")
+		: path.join(process.env.APP_ROOT || "", "phuongbinhminh_satellite.mbtiles");
+
+	if (fs.existsSync(targetPath)) {
+		if (!app.isPackaged && fs.existsSync(defaultSatPath)) {
+			try {
+				const targetStat = fs.statSync(targetPath);
+				const defaultStat = fs.statSync(defaultSatPath);
+				if (
+					defaultStat.mtimeMs > targetStat.mtimeMs &&
+					defaultStat.size !== targetStat.size
+				) {
+					console.log(
+						"[Offline Satellite Map] Newer project satellite MBTiles detected in dev mode. Syncing to userData...",
+					);
+					fs.copyFileSync(defaultSatPath, targetPath);
+				}
+			} catch (syncErr) {
+				console.warn("[Offline Satellite Map] Could not compare/sync dev MBTiles:", syncErr);
+			}
+		}
+		console.log("[Offline Satellite Map] Found active MBTiles file in userData:", targetPath);
+		initSatelliteMbtilesDb(targetPath);
+		return;
+	}
+
+	if (fs.existsSync(defaultSatPath)) {
+		try {
+			console.log(
+				"[Offline Satellite Map] Copying default packaged satellite MBTiles file to userData...",
+			);
+			fs.copyFileSync(defaultSatPath, targetPath);
+			initSatelliteMbtilesDb(targetPath);
+		} catch (err) {
+			console.error(
+				"[Offline Satellite Map] Failed to copy default satellite MBTiles file, loading directly:",
+				err,
+			);
+			initSatelliteMbtilesDb(defaultSatPath);
+		}
+	} else {
+		console.warn(
+			"[Offline Satellite Map] Default satellite MBTiles file not found in package.",
+		);
+	}
+};
+
 const registerMbtilesProtocol = () => {
 	protocol.handle("mbtiles", async (request) => {
 		try {
 			const url = new URL(request.url);
+			const isSatellite = url.hostname === "satellite";
+			const stmt = isSatellite ? satelliteMbtilesStmt : mbtilesStmt;
 
 			// Use robust regex matching /z/x/y anywhere in the URL path
-			// This supports mbtiles://tiles/{z}/{x}/{y} as well as mbtiles:///{z}/{x}/{y}
+			// This supports mbtiles://tiles/{z}/{x}/{y} as well as mbtiles://satellite/{z}/{x}/{y}
 			const match = url.pathname.match(/\/(\d+)\/(\d+)\/(\d+)/);
 			if (match) {
 				const z = parseInt(match[1], 10);
@@ -346,12 +466,12 @@ const registerMbtilesProtocol = () => {
 				// Convert Y coordinate from standard XYZ/slippy layout to Y-flipped TMS layout required by MBTiles
 				const tmsY = Math.pow(2, z) - 1 - y;
 
-				if (mbtilesStmt) {
-					const row = mbtilesStmt.get(z, x, tmsY) as { tile_data: Buffer } | undefined;
+				if (stmt) {
+					const row = stmt.get(z, x, tmsY) as { tile_data: Buffer } | undefined;
 					if (row && row.tile_data) {
 						return new Response(row.tile_data as any, {
 							headers: {
-								"Content-Type": "image/png",
+								"Content-Type": detectTileMimeType(row.tile_data),
 								"Access-Control-Allow-Origin": "*",
 							},
 						});
@@ -372,9 +492,11 @@ ipcMain.handle("get-tile-server-port", () => {
 	return null;
 });
 
-// Getter to check the status of the offline map file
-ipcMain.handle("get-map-status", () => {
-	const targetPath = getMbtilesPath();
+const getMbtilesStatusInfo = (
+	targetPath: string,
+	db: SQLiteDatabaseSync | null,
+	fallbackMaxZoom: number,
+) => {
 	const exists = fs.existsSync(targetPath);
 	let sizeBytes = 0;
 	let modifiedTime = null;
@@ -383,19 +505,47 @@ ipcMain.handle("get-map-status", () => {
 		sizeBytes = stats.size;
 		modifiedTime = stats.mtime;
 	}
+	let maxZoom = fallbackMaxZoom;
+	if (db) {
+		try {
+			const row = db.prepare("SELECT MAX(zoom_level) as maxZoom FROM tiles").get() as
+				| { maxZoom?: number }
+				| undefined;
+			if (row && typeof row.maxZoom === "number" && Number.isFinite(row.maxZoom)) {
+				maxZoom = row.maxZoom;
+			}
+		} catch {
+			// Ignore query error and keep fallbackMaxZoom
+		}
+	}
 	return {
 		exists,
 		path: targetPath,
 		sizeBytes,
 		modifiedTime,
-		isLoaded: mbtilesDb !== null,
+		isLoaded: db !== null,
+		maxZoom,
+	};
+};
+
+// Getter to check the status of the offline map files
+ipcMain.handle("get-map-status", () => {
+	const standardInfo = getMbtilesStatusInfo(getMbtilesPath(), mbtilesDb, 18);
+	const satelliteInfo = getMbtilesStatusInfo(getSatelliteMbtilesPath(), satelliteMbtilesDb, 17);
+	return {
+		...standardInfo,
+		satellite: satelliteInfo,
 	};
 });
 
-ipcMain.handle("db:update-map", async () => {
+ipcMain.handle("db:update-map", async (_event, mapType?: "standard" | "satellite") => {
+	const targetType = mapType === "satellite" ? "satellite" : "standard";
 	try {
 		const result = await dialog.showOpenDialog(win || undefined, {
-			title: "Chọn tệp bản đồ (.mbtiles) mới",
+			title:
+				targetType === "satellite"
+					? "Chọn tệp bản đồ vệ tinh (.mbtiles) mới"
+					: "Chọn tệp bản đồ (.mbtiles) mới",
 			filters: [{ name: "Bản đồ MBTiles", extensions: ["mbtiles"] }],
 			properties: ["openFile"],
 		});
@@ -405,10 +555,17 @@ ipcMain.handle("db:update-map", async () => {
 		}
 
 		const newFilePath = result.filePaths[0];
-		const targetPath = getMbtilesPath();
+		const targetPath =
+			targetType === "satellite" ? getSatelliteMbtilesPath() : getMbtilesPath();
 
-		console.log("[Offline Map Update] Closing current SQLite connection...");
-		if (mbtilesDb) {
+		console.log(`[Offline Map Update] Closing current ${targetType} SQLite connection...`);
+		if (targetType === "satellite") {
+			if (satelliteMbtilesDb) {
+				satelliteMbtilesDb.close();
+				satelliteMbtilesDb = null;
+				satelliteMbtilesStmt = null;
+			}
+		} else if (mbtilesDb) {
 			mbtilesDb.close();
 			mbtilesDb = null;
 			mbtilesStmt = null;
@@ -418,7 +575,10 @@ ipcMain.handle("db:update-map", async () => {
 		fs.copyFileSync(newFilePath, targetPath);
 		console.log("[Offline Map Update] Copy finished. Re-opening SQLite connection...");
 
-		const initSuccess = initMbtilesDb(targetPath);
+		const initSuccess =
+			targetType === "satellite"
+				? initSatelliteMbtilesDb(targetPath)
+				: initMbtilesDb(targetPath);
 
 		if (initSuccess) {
 			console.log("[Offline Map Update] Successfully updated map database!");
@@ -426,16 +586,21 @@ ipcMain.handle("db:update-map", async () => {
 				"MAP_UPDATED",
 				"info",
 				currentSessionUser || "Chủ quản",
-				`Cập nhật tệp bản đồ nền ngoại tuyến mới (${path.basename(newFilePath)})`,
+				targetType === "satellite"
+					? `Cập nhật tệp bản đồ vệ tinh ngoại tuyến mới (${path.basename(newFilePath)})`
+					: `Cập nhật tệp bản đồ nền ngoại tuyến mới (${path.basename(newFilePath)})`,
 			);
-			return { success: true, path: targetPath };
+			return { success: true, path: targetPath, mapType: targetType };
 		} else {
 			return { success: false, reason: "failed_to_initialize" };
 		}
 	} catch (error: any) {
 		console.error("[Offline Map Update] Error updating map:", error);
-		// Attempt to recover the database connection just in case
-		setupMbtilesFile();
+		if (targetType === "satellite") {
+			setupSatelliteMbtilesFile();
+		} else {
+			setupMbtilesFile();
+		}
 		return { success: false, reason: error.message || "unknown_error" };
 	}
 });
@@ -2573,6 +2738,10 @@ app.on("before-quit", () => {
 			mbtilesDb.close();
 			mbtilesDb = null;
 		}
+		if (satelliteMbtilesDb) {
+			satelliteMbtilesDb.close();
+			satelliteMbtilesDb = null;
+		}
 	} catch {
 		// Ignore shutdown close error
 	}
@@ -2600,6 +2769,7 @@ app.whenReady().then(() => {
 
 	ensureGisDbOpen();
 	setupMbtilesFile();
+	setupSatelliteMbtilesFile();
 	registerMbtilesProtocol();
 	createWindow();
 });

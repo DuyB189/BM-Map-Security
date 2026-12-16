@@ -31,6 +31,10 @@
       {
         "from": "phuongbinhminh.mbtiles",
         "to": "phuongbinhminh.mbtiles"
+      },
+      {
+        "from": "phuongbinhminh_satellite.mbtiles",
+        "to": "phuongbinhminh_satellite.mbtiles"
       }
     ],
     "mac": {

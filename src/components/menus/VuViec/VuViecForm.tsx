@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
 import { Search, Plus, Trash2, UserPlus, AlertCircle } from 'lucide-react';
-import { getLocalDateStr } from '../../../utils/dateUtils';
+import { getLocalDateTimeStr } from '../../../utils/dateUtils';
+import VietnameseDatePicker from '../../VietnameseDatePicker';
 
 interface Props {
   formData: any;
   setFormData: (val: any) => void;
   doituongList: any[];
-  onAddNewDoiTuong: (dt: any) => void;
+  onAddNewDoiTuong: (dt: any) => void | Promise<boolean | void>;
   coords?: [number, number] | null;
 }
 
@@ -48,7 +49,7 @@ export default function VuViecForm({ formData, setFormData, doituongList, onAddN
     setFormData({ ...formData, suspectIds: current.filter((x: any) => x !== id) });
   };
 
-  const handleCreateQuickSuspect = (e: React.MouseEvent) => {
+  const handleCreateQuickSuspect = async (e: React.MouseEvent) => {
     e.preventDefault();
     setErrorMsg('');
 
@@ -70,11 +71,12 @@ export default function VuViecForm({ formData, setFormData, doituongList, onAddN
       mota: newMota.trim(),
       lng: finalCoords[0],
       lat: finalCoords[1],
-      ngay_tao: getLocalDateStr()
+      ngay_tao: getLocalDateTimeStr()
     };
 
     // Add to global state
-    onAddNewDoiTuong(newPerson);
+    const ok = await onAddNewDoiTuong(newPerson);
+    if (ok === false) return;
 
     // Automatically link to current incident
     const current = formData.suspectIds || [];
@@ -94,7 +96,12 @@ export default function VuViecForm({ formData, setFormData, doituongList, onAddN
       
       <div className="space-y-1.5">
         <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest pl-1">Thời gian xảy ra</label>
-        <input type="datetime-local" className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm text-slate-700 outline-none" value={formData.thoigian || ''} onChange={(e) => setFormData({...formData, thoigian: e.target.value})} />
+        <VietnameseDatePicker
+          mode="datetime"
+          value={formData.thoigian || ''}
+          onChange={(val) => setFormData({ ...formData, thoigian: val })}
+          title="Thời gian xảy ra"
+        />
       </div>
 
       <div className="space-y-1.5">

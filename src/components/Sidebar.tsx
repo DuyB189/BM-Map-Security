@@ -9,6 +9,8 @@ import {
 	LocateFixed,
 	Layers,
 	Filter,
+	SlidersHorizontal,
+	Check,
 } from "lucide-react";
 import { motion } from "motion/react";
 import { GISData } from "../types";
@@ -22,6 +24,9 @@ interface SidebarProps {
 	data: GISData;
 	hiddenLayers: string[];
 	setHiddenLayers: React.Dispatch<React.SetStateAction<string[]>>;
+	hiddenSidebarLayers: string[];
+	onToggleSidebarLayer: (target: string, title: string) => void;
+	onSetAllSidebarLayers: (hideAll: boolean) => void;
 	getFilteredData: (type: string) => any[];
 	handleItemHover: (id: string | number, category: string, isHovering: boolean) => void;
 	handleItemClick: (item: any) => void;
@@ -90,6 +95,9 @@ export default function Sidebar({
 	data,
 	hiddenLayers,
 	setHiddenLayers,
+	hiddenSidebarLayers,
+	onToggleSidebarLayer,
+	onSetAllSidebarLayers,
 	getFilteredData,
 	handleItemHover,
 	handleItemClick,
@@ -97,6 +105,7 @@ export default function Sidebar({
 }: SidebarProps) {
 	const [searchGroup, setSearchGroup] = useState<string>("");
 	const [localSearch, setLocalSearch] = useState<string>(searchQuery);
+	const [isConfigOpen, setIsConfigOpen] = useState(false);
 
 	useEffect(() => {
 		setLocalSearch(searchQuery);
@@ -111,8 +120,14 @@ export default function Sidebar({
 		return () => clearTimeout(timer);
 	}, [localSearch, searchQuery, setSearchQuery]);
 
-	const allTargets = useMemo(() => data.menu.map((m) => m.target), [data.menu]);
-	const allHidden = allTargets.length > 0 && allTargets.every((t) => hiddenLayers.includes(t));
+	const visibleMenus = useMemo(
+		() => data.menu.filter((m) => !hiddenSidebarLayers.includes(m.target)),
+		[data.menu, hiddenSidebarLayers],
+	);
+	const hiddenSidebarCount = data.menu.length - visibleMenus.length;
+	const visibleTargets = useMemo(() => visibleMenus.map((m) => m.target), [visibleMenus]);
+	const allHidden =
+		visibleTargets.length > 0 && visibleTargets.every((t) => hiddenLayers.includes(t));
 
 	const hasActiveQuickSearch = Boolean(searchQuery.trim() || searchGroup);
 
@@ -153,15 +168,16 @@ export default function Sidebar({
 	}, [searchQuery, searchGroup, data, getFilteredData]);
 
 	const handleToggleAllLayers = () => {
+		if (visibleTargets.length === 0) return;
 		if (allHidden) {
-			setHiddenLayers([]);
+			setHiddenLayers((prev) => prev.filter((id) => !visibleTargets.includes(id)));
 			authService.logAction({
 				eventType: "SYSTEM_ACTION",
 				status: "info",
 				message: "Bật hiển thị tất cả lớp dữ liệu trên bản đồ",
 			});
 		} else {
-			setHiddenLayers(allTargets);
+			setHiddenLayers((prev) => Array.from(new Set([...prev, ...visibleTargets])));
 			authService.logAction({
 				eventType: "SYSTEM_ACTION",
 				status: "info",
@@ -173,18 +189,23 @@ export default function Sidebar({
 	return (
 		<motion.aside
 			initial={false}
-			animate={{ x: isMenuOpen ? 0 : -350 }}
+			animate={{ x: isMenuOpen ? 0 : "-115%" }}
 			transition={{ type: "spring", damping: 24, stiffness: 140 }}
-			style={{ maxHeight: "calc(100vh - 102px)" }}
-			className="absolute top-[86px] left-4 w-[316px] bg-white border border-slate-200/90 z-[900] flex flex-col shadow-xl rounded-2xl overflow-hidden select-none">
+			style={{
+				top: "var(--sidebar-top)",
+				left: "var(--ui-gap)",
+				width: "var(--sidebar-width)",
+				maxHeight: "calc(100vh - var(--sidebar-top) - var(--ui-gap))",
+			}}
+			className="absolute bg-white border border-slate-200/90 z-[900] flex flex-col shadow-xl rounded-xl lg:rounded-2xl overflow-hidden select-none">
 			{/* Ô TÌM KIẾM NHANH + BỘ LỌC NHÓM & ĐỊA BÀN (1.2.f) */}
-			<div className="p-3.5 border-b border-slate-100 bg-slate-50/60 space-y-2">
+			<div className="p-2.5 xl:p-3.5 border-b border-slate-100 bg-slate-50/60 space-y-1.5 xl:space-y-2">
 				<div className="relative">
-					<Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+					<Search className="absolute left-2.5 xl:left-3.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 xl:w-4 xl:h-4 text-slate-400" />
 					<input
 						type="text"
 						placeholder="Tìm vụ việc, đối tượng, CCCD, địa bàn..."
-						className="w-full bg-white border border-slate-200 focus:border-sky-500 rounded-xl py-2.5 pl-9 pr-8 text-[13px] text-slate-800 placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-sky-500/15 transition-all font-medium"
+						className="w-full bg-white border border-slate-200 focus:border-sky-500 rounded-xl py-1.5 xl:py-2.5 pl-8 xl:pl-9 pr-7 xl:pr-8 text-xs xl:text-[13px] text-slate-800 placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-sky-500/15 transition-all font-medium"
 						value={localSearch}
 						onChange={(e) => setLocalSearch(e.target.value)}
 					/>
@@ -314,21 +335,154 @@ export default function Sidebar({
 			) : (
 				/* DANH SÁCH 7 DANH MỤC RÕ RÀNG, DỄ BẤM CHO NGƯỜI U40 */
 				<div className="flex-1 overflow-y-auto p-3.5 space-y-2 custom-scrollbar">
-					<div className="flex items-center justify-between px-1 pb-1">
-						<div className="flex items-center gap-1.5 text-xs font-extrabold text-slate-700 uppercase tracking-wide">
-							<Layers className="w-4 h-4 text-sky-600" />
-							<span>Các lớp dữ liệu địa bàn</span>
+					<div className="flex items-center justify-between gap-2 px-1 pb-1">
+						<div className="flex items-center gap-1.5 text-xs font-extrabold text-slate-700 uppercase tracking-wide min-w-0">
+							<Layers className="w-4 h-4 text-sky-600 shrink-0" />
+							<span className="truncate">Các lớp dữ liệu địa bàn</span>
 						</div>
-						<button
-							type="button"
-							onClick={handleToggleAllLayers}
-							className="text-xs font-bold text-sky-600 hover:text-sky-700 hover:underline cursor-pointer">
-							{allHidden ? "Bật tất cả" : "Ẩn tất cả"}
-						</button>
+						<div className="flex items-center gap-1.5 shrink-0">
+							{visibleMenus.length > 0 && (
+								<button
+									type="button"
+									onClick={handleToggleAllLayers}
+									className="text-xs font-bold text-sky-600 hover:text-sky-700 hover:underline cursor-pointer">
+									{allHidden ? "Bật tất cả" : "Ẩn tất cả"}
+								</button>
+							)}
+							<button
+								type="button"
+								onClick={() => setIsConfigOpen((v) => !v)}
+								className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
+									isConfigOpen
+										? "bg-sky-600 text-white border-sky-600"
+										: hiddenSidebarCount > 0
+											? "bg-sky-50 text-sky-700 border-sky-200 hover:bg-sky-100"
+											: "bg-white text-slate-500 border-slate-200 hover:text-sky-600 hover:border-sky-300"
+								}`}
+								title="Cấu hình hiển thị các lớp dữ liệu">
+								<SlidersHorizontal className="w-3.5 h-3.5" />
+							</button>
+						</div>
 					</div>
 
+					{isConfigOpen && (
+						<div className="rounded-xl border border-sky-200/90 bg-slate-50 p-3 space-y-2.5 shadow-xs">
+							<div className="flex items-center justify-between gap-2">
+								<div className="flex items-center gap-1.5 min-w-0">
+									<SlidersHorizontal className="w-3.5 h-3.5 text-sky-600 shrink-0" />
+									<span className="text-xs font-extrabold text-slate-800 truncate">
+										Cấu hình hiển thị lớp
+									</span>
+								</div>
+								<button
+									type="button"
+									onClick={() => setIsConfigOpen(false)}
+									className="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer">
+									Xong
+								</button>
+							</div>
+
+							<p className="text-[11px] text-slate-500 leading-snug">
+								Chọn các lớp muốn hiển thị trong danh sách (tự động lưu).
+							</p>
+
+							<div className="grid grid-cols-2 gap-1.5">
+								<button
+									type="button"
+									disabled={hiddenSidebarCount === 0}
+									onClick={() => onSetAllSidebarLayers(false)}
+									className={`flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-lg border text-[11px] font-bold whitespace-nowrap transition-colors ${
+										hiddenSidebarCount === 0
+											? "bg-slate-100/80 border-slate-200 text-slate-400 cursor-not-allowed"
+											: "bg-white border-sky-200 text-sky-700 hover:bg-sky-50 hover:border-sky-300 cursor-pointer"
+									}`}>
+									<Eye className="w-3.5 h-3.5 shrink-0" />
+									<span>Hiện tất cả</span>
+								</button>
+								<button
+									type="button"
+									disabled={visibleMenus.length === 0}
+									onClick={() => onSetAllSidebarLayers(true)}
+									className={`flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-lg border text-[11px] font-bold whitespace-nowrap transition-colors ${
+										visibleMenus.length === 0
+											? "bg-slate-100/80 border-slate-200 text-slate-400 cursor-not-allowed"
+											: "bg-white border-slate-200 text-slate-600 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 cursor-pointer"
+									}`}>
+									<EyeOff className="w-3.5 h-3.5 shrink-0" />
+									<span>Ẩn tất cả</span>
+								</button>
+							</div>
+
+							<div className="space-y-1">
+								{data.menu.map((menu) => {
+									const isVisible = !hiddenSidebarLayers.includes(menu.target);
+									const count = getFilteredData(menu.target).length;
+									const st =
+										LAYER_STYLES[menu.target] || LAYER_STYLES["coquan-list"];
+									return (
+										<button
+											key={menu.id}
+											type="button"
+											onClick={() =>
+												onToggleSidebarLayer(menu.target, menu.title)
+											}
+											className={`w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg border text-left transition-colors cursor-pointer ${
+												isVisible
+													? "bg-white border-slate-200 hover:border-sky-300"
+													: "bg-slate-100/80 border-slate-200/70 opacity-75 hover:opacity-100"
+											}`}>
+											<div className="flex items-center gap-2 min-w-0 flex-1">
+												<span
+													className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${
+														isVisible
+															? "bg-sky-600 border-sky-600 text-white"
+															: "bg-white border-slate-300"
+													}`}>
+													{isVisible && <Check className="w-3 h-3" />}
+												</span>
+												<span
+													className={`w-6 h-6 rounded-md flex items-center justify-center shrink-0 ${st.iconBg} ${st.iconText}`}>
+													{getIcon(menu.icon)}
+												</span>
+												<span className="text-xs font-bold text-slate-700 truncate">
+													{menu.title}
+												</span>
+												<span className="text-[11px] font-mono text-slate-400 shrink-0">
+													({count.toLocaleString("vi-VN")})
+												</span>
+											</div>
+											<span
+												className={`px-1.5 py-0.5 rounded text-[10px] font-bold border shrink-0 ${
+													isVisible
+														? "bg-emerald-50 text-emerald-700 border-emerald-200"
+														: "bg-slate-100 text-slate-500 border-slate-200"
+												}`}>
+												{isVisible ? "Hiện" : "Ẩn"}
+											</span>
+										</button>
+									);
+								})}
+							</div>
+						</div>
+					)}
+
 					<div className="space-y-1.5">
-						{data.menu.map((menu) => {
+						{visibleMenus.length === 0 ? (
+							<div className="py-6 px-3 text-center rounded-xl border border-dashed border-slate-200 bg-slate-50/70 space-y-2">
+								<div className="text-xs font-semibold text-slate-500">
+									Đang ẩn tất cả các lớp dữ liệu
+								</div>
+								{!isConfigOpen && (
+									<button
+										type="button"
+										onClick={() => setIsConfigOpen(true)}
+										className="text-xs font-bold text-sky-600 hover:underline cursor-pointer">
+										Mở cấu hình để bật lại
+									</button>
+								)}
+							</div>
+						) : (
+							visibleMenus.map((menu) => {
 							const count = getFilteredData(menu.target).length;
 							const isHidden = hiddenLayers.includes(menu.target);
 							const st = LAYER_STYLES[menu.target] || LAYER_STYLES["coquan-list"];
@@ -337,25 +491,25 @@ export default function Sidebar({
 								<div
 									key={menu.id}
 									onClick={() => onOpenCatalog(menu.id)}
-									className={`group flex items-center justify-between gap-2 p-2.5 rounded-xl border transition-all cursor-pointer ${
+									className={`group flex items-center justify-between gap-1.5 xl:gap-2 p-2 xl:p-2.5 rounded-xl border transition-all cursor-pointer ${
 										isHidden
 											? "bg-slate-50 border-slate-200/70 opacity-75 hover:opacity-100"
 											: "bg-white hover:bg-sky-50/40 border-slate-200 hover:border-sky-300 shadow-2xs"
 									}`}
 									title={`Bấm để mở bảng danh sách ${menu.title}`}>
-									<div className="flex items-center gap-3 min-w-0 flex-1">
+									<div className="flex items-center gap-2 xl:gap-3 min-w-0 flex-1">
 										<div
-											className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-colors ${st.iconBg} ${st.iconText}`}>
+											className={`w-8 h-8 xl:w-10 xl:h-10 rounded-lg xl:rounded-xl flex items-center justify-center shrink-0 transition-colors ${st.iconBg} ${st.iconText}`}>
 											{getIcon(menu.icon)}
 										</div>
 										<div className="min-w-0 flex-1">
 											<div className="flex items-center gap-1">
-												<span className="text-[13px] font-bold text-slate-800 group-hover:text-sky-700 truncate">
+												<span className="text-xs xl:text-[13px] font-bold text-slate-800 group-hover:text-sky-700 truncate">
 													{menu.title}
 												</span>
 												<ChevronRight className="w-3.5 h-3.5 text-slate-300 group-hover:text-sky-600 shrink-0" />
 											</div>
-											<div className="text-[11px] font-medium text-slate-500 truncate">
+											<div className="compact-hide-sub text-[10px] xl:text-[11px] font-medium text-slate-500 truncate">
 												{isHidden
 													? "Đang ẩn ghim trên bản đồ"
 													: "Bấm để xem danh sách"}
@@ -363,9 +517,9 @@ export default function Sidebar({
 										</div>
 									</div>
 
-									<div className="flex items-center gap-1.5 shrink-0">
+									<div className="flex items-center gap-1 xl:gap-1.5 shrink-0">
 										<span
-											className={`min-w-[32px] text-center px-2 py-0.5 rounded-lg text-xs font-extrabold font-mono border ${st.badgeBg} ${st.badgeText}`}>
+											className={`min-w-[26px] xl:min-w-[32px] text-center px-1.5 xl:px-2 py-0.5 rounded-lg text-[11px] xl:text-xs font-extrabold font-mono border ${st.badgeBg} ${st.badgeText}`}>
 											{count.toLocaleString("vi-VN")}
 										</span>
 
@@ -388,7 +542,7 @@ export default function Sidebar({
 														: [...prev, menu.target],
 												);
 											}}
-											className={`p-2 rounded-xl border transition-colors cursor-pointer ${
+											className={`p-1.5 xl:p-2 rounded-lg xl:rounded-xl border transition-colors cursor-pointer ${
 												isHidden
 													? "bg-white border-slate-200 text-slate-400 hover:text-slate-700"
 													: "bg-sky-50 border-sky-200/80 text-sky-600 hover:bg-sky-100"
@@ -399,16 +553,24 @@ export default function Sidebar({
 													: `Ẩn lớp ${menu.title} khỏi bản đồ`
 											}>
 											{isHidden ? (
-												<EyeOff className="w-4 h-4" />
+												<EyeOff className="w-3.5 h-3.5 xl:w-4 xl:h-4" />
 											) : (
-												<Eye className="w-4 h-4" />
+												<Eye className="w-3.5 h-3.5 xl:w-4 xl:h-4" />
 											)}
 										</button>
 									</div>
 								</div>
 							);
-						})}
+						}))}
 					</div>
+					{hiddenSidebarCount > 0 && !isConfigOpen && visibleMenus.length > 0 && (
+						<button
+							type="button"
+							onClick={() => setIsConfigOpen(true)}
+							className="w-full py-1.5 px-2.5 rounded-lg border border-dashed border-slate-200 text-[11px] font-semibold text-slate-500 hover:text-sky-600 hover:border-sky-300 transition-colors cursor-pointer">
+							Đang ẩn {hiddenSidebarCount} lớp dữ liệu • Cấu hình
+						</button>
+					)}
 				</div>
 			)}
 		</motion.aside>

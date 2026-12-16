@@ -85,6 +85,20 @@ const BOUNDARY_LAYER_IDS = [
 	"binhminh-boundary-line",
 ];
 
+const getSidebarHiddenStorageKey = (username: string) =>
+	`bm_sidebar_hidden_layers_${username || "default"}`;
+
+const loadHiddenSidebarLayers = (username: string): string[] => {
+	try {
+		const raw = localStorage.getItem(getSidebarHiddenStorageKey(username));
+		if (!raw) return [];
+		const parsed = JSON.parse(raw);
+		return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === "string") : [];
+	} catch {
+		return [];
+	}
+};
+
 const buildOutsideMaskGeoJson = (boundaryGeoJson: any) => {
 	const wardRing: [number, number][] =
 		boundaryGeoJson?.features?.[0]?.geometry?.coordinates?.[0] || [];
@@ -399,7 +413,7 @@ export default function App() {
 	const handleResetDatabase = async () => {
 		const confirmed = await appConfirm(
 			"Bạn có chắc chắn muốn xóa sạch toàn bộ cơ sở dữ liệu GIS và thiết lập lại ứng dụng về trạng thái trống? Toàn bộ camera, vụ việc, đối tượng, cơ sở kinh doanh tự ghim sẽ bị xóa sạch.",
-			{ confirmText: "Xóa sạch", cancelText: "Hủy", danger: true },
+			{ confirmText: "Xóa sạch", cancelText: "Hủy", danger: true, requireText: "xóa" },
 		);
 		if (confirmed) {
 			saveOfflineData(INITIAL_DATA);
@@ -459,13 +473,86 @@ export default function App() {
 		suspectIds: [],
 	});
 	const [isMenuOpen, setIsMenuOpen] = useState(true);
-	const [hiddenLayers, setHiddenLayers] = useState<string[]>([]);
+	const [hiddenSidebarLayers, setHiddenSidebarLayers] = useState<string[]>(() =>
+		loadHiddenSidebarLayers(activeUsername),
+	);
+	const [hiddenLayers, setHiddenLayers] = useState<string[]>(() =>
+		loadHiddenSidebarLayers(activeUsername),
+	);
+
+	useEffect(() => {
+		const saved = loadHiddenSidebarLayers(activeUsername);
+		setHiddenSidebarLayers(saved);
+		setHiddenLayers(saved);
+	}, [activeUsername]);
+
+	useEffect(() => {
+		try {
+			localStorage.setItem(
+				getSidebarHiddenStorageKey(activeUsername),
+				JSON.stringify(hiddenSidebarLayers),
+			);
+		} catch {
+			// Ignore storage quota errors
+		}
+	}, [hiddenSidebarLayers, activeUsername]);
+
+	const handleToggleSidebarLayer = (target: string, title: string) => {
+		const isCurrentlyHidden = hiddenSidebarLayers.includes(target);
+		if (isCurrentlyHidden) {
+			setHiddenSidebarLayers((prev) => prev.filter((id) => id !== target));
+			setHiddenLayers((prev) => prev.filter((id) => id !== target));
+			authService.logAction({
+				eventType: "SYSTEM_ACTION",
+				status: "info",
+				category: target,
+				targetName: title,
+				message: `Cấu hình hiện lớp dữ liệu "${title}" trong danh sách`,
+			});
+		} else {
+			setHiddenSidebarLayers((prev) => Array.from(new Set([...prev, target])));
+			setHiddenLayers((prev) => Array.from(new Set([...prev, target])));
+			authService.logAction({
+				eventType: "SYSTEM_ACTION",
+				status: "info",
+				category: target,
+				targetName: title,
+				message: `Cấu hình ẩn lớp dữ liệu "${title}" khỏi danh sách`,
+			});
+		}
+	};
+
+	const handleSetAllSidebarLayers = (hideAll: boolean) => {
+		const allMenuTargets = scopedData.menu.map((m) => m.target);
+		if (hideAll) {
+			setHiddenSidebarLayers(allMenuTargets);
+			setHiddenLayers((prev) => Array.from(new Set([...prev, ...allMenuTargets])));
+			authService.logAction({
+				eventType: "SYSTEM_ACTION",
+				status: "info",
+				message: "Cấu hình ẩn tất cả lớp dữ liệu khỏi danh sách",
+			});
+		} else {
+			setHiddenSidebarLayers([]);
+			setHiddenLayers((prev) => prev.filter((id) => !allMenuTargets.includes(id)));
+			authService.logAction({
+				eventType: "SYSTEM_ACTION",
+				status: "info",
+				message: "Cấu hình hiển thị tất cả lớp dữ liệu trong danh sách",
+			});
+		}
+	};
 	const [visibleCounts, setVisibleCounts] = useState<Record<string, number>>({});
 	const [isLocationMenuOpen, setIsLocationMenuOpen] = useState(false);
 	const [selectedLocation, setSelectedLocation] = useState("");
 	const [selectedDetails, setSelectedDetails] = useState<any | null>(null);
 	const [tileVersion, setTileVersion] = useState(1);
 	const [tileServerUrl, setTileServerUrl] = useState<string | null>(null);
+	const [satelliteTileVersion, setSatelliteTileVersion] = useState(1);
+	const [satelliteTileUrl, setSatelliteTileUrl] = useState<string | null>(null);
+	const [mapStyleMode, setMapStyleMode] = useState<"standard" | "satellite">("standard");
+	const mapStyleModeRef = useRef<"standard" | "satellite">("standard");
+	const satMaxZoomRef = useRef<number>(17);
 	const [isMapReady, setIsMapReady] = useState(false);
 	const [showBoundary, setShowBoundary] = useState(true);
 
@@ -806,15 +893,28 @@ export default function App() {
 		setTileServerUrl(`mbtiles://tiles/{z}/{x}/{y}?v=${tileVersion}`);
 	}, [tileVersion]);
 
-	const handleUpdateMap = async (): Promise<{ success: boolean; reason?: string }> => {
+	useEffect(() => {
+		setSatelliteTileUrl(`mbtiles://satellite/{z}/{x}/{y}?v=${satelliteTileVersion}`);
+	}, [satelliteTileVersion]);
+
+	useEffect(() => {
+		mapStyleModeRef.current = mapStyleMode;
+	}, [mapStyleMode]);
+
+	const handleUpdateMap = async (
+		mapType: "standard" | "satellite" = "standard",
+	): Promise<{ success: boolean; reason?: string }> => {
 		// @ts-ignore
 		if (window.ipcRenderer) {
 			try {
 				// @ts-ignore
-				const result = await window.ipcRenderer.invoke("db:update-map");
+				const result = await window.ipcRenderer.invoke("db:update-map", mapType);
 				if (result.success) {
-					// Update tile version to force-refresh the Maplibre map
-					setTileVersion((prev) => prev + 1);
+					if (mapType === "satellite") {
+						setSatelliteTileVersion((prev) => prev + 1);
+					} else {
+						setTileVersion((prev) => prev + 1);
+					}
 					return { success: true };
 				} else {
 					return { success: false, reason: result.reason || "cancelled" };
@@ -839,8 +939,18 @@ export default function App() {
 		sizeBytes: number;
 		modifiedTime: any;
 		isLoaded: boolean;
+		maxZoom?: number;
+		satellite?: {
+			exists: boolean;
+			path: string;
+			sizeBytes: number;
+			modifiedTime: any;
+			isLoaded: boolean;
+			maxZoom?: number;
+		};
 	} | null>(null);
-	const [isUpdatingMap, setIsUpdatingMap] = useState(false);
+	const [updatingMapType, setUpdatingMapType] = useState<"standard" | "satellite" | null>(null);
+	const isUpdatingMap = updatingMapType !== null;
 	const [updateMessage, setUpdateMessage] = useState<{ text: string; isError: boolean } | null>(
 		null,
 	);
@@ -853,23 +963,35 @@ export default function App() {
 				.invoke("get-map-status")
 				.then((status: any) => {
 					setMapStatus(status);
+					if (typeof status?.satellite?.maxZoom === "number") {
+						satMaxZoomRef.current = status.satellite.maxZoom;
+					}
 				})
 				.catch((e: any) => console.error("Error fetching map status:", e));
 		}
 	}, []);
 
-	const triggerUpdateMap = async () => {
-		setIsUpdatingMap(true);
+	const triggerUpdateMap = async (mapType: "standard" | "satellite" = "standard") => {
+		setUpdatingMapType(mapType);
 		setUpdateMessage(null);
 		try {
-			const res = await handleUpdateMap();
+			const res = await handleUpdateMap(mapType);
 			if (res.success) {
-				setUpdateMessage({ text: "Cập nhật bản đồ thành công!", isError: false });
+				setUpdateMessage({
+					text:
+						mapType === "satellite"
+							? "Cập nhật bản đồ vệ tinh thành công!"
+							: "Cập nhật bản đồ thành công!",
+					isError: false,
+				});
 				// @ts-ignore
 				if (window.ipcRenderer) {
 					// @ts-ignore
 					const status = await window.ipcRenderer.invoke("get-map-status");
 					setMapStatus(status);
+					if (typeof status?.satellite?.maxZoom === "number") {
+						satMaxZoomRef.current = status.satellite.maxZoom;
+					}
 				}
 			} else if (res.reason !== "cancelled") {
 				setUpdateMessage({ text: `Lỗi: ${res.reason || "Thất bại"}`, isError: true });
@@ -877,14 +999,14 @@ export default function App() {
 		} catch (e: any) {
 			setUpdateMessage({ text: `Lỗi: ${e.message || "Hệ thống bận"}`, isError: true });
 		} finally {
-			setIsUpdatingMap(false);
+			setUpdatingMapType(null);
 			setTimeout(() => setUpdateMessage(null), 4000);
 		}
 	};
 
 	// Initialize Map
 	useEffect(() => {
-		if (!mapContainer.current || !tileServerUrl) return;
+		if (!mapContainer.current || !tileServerUrl || !satelliteTileUrl) return;
 
 		setIsMapReady(false); // Reset map ready state on initialization
 		setShowBoundary(true);
@@ -916,6 +1038,27 @@ export default function App() {
 							minzoom: 17,
 							maxzoom: 18,
 						},
+						"sat-region": {
+							type: "raster",
+							tiles: [satelliteTileUrl],
+							tileSize: 256,
+							minzoom: 5,
+							maxzoom: 13,
+						},
+						"sat-province": {
+							type: "raster",
+							tiles: [satelliteTileUrl],
+							tileSize: 256,
+							minzoom: 14,
+							maxzoom: 15,
+						},
+						"sat-ward-hd": {
+							type: "raster",
+							tiles: [satelliteTileUrl],
+							tileSize: 256,
+							minzoom: 16,
+							maxzoom: Math.max(16, Math.min(18, satMaxZoomRef.current || 17)),
+						},
 						"binhminh-mask-source": {
 							type: "geojson",
 							data: BINH_MINH_MASK_GEOJSON as any,
@@ -930,6 +1073,10 @@ export default function App() {
 							id: "osm-region",
 							type: "raster",
 							source: "osm-region",
+							layout: {
+								visibility:
+									mapStyleModeRef.current === "standard" ? "visible" : "none",
+							},
 							paint: {
 								"raster-resampling": "linear",
 								"raster-contrast": 0.1,
@@ -942,6 +1089,10 @@ export default function App() {
 							type: "raster",
 							source: "osm-province",
 							minzoom: 13.15,
+							layout: {
+								visibility:
+									mapStyleModeRef.current === "standard" ? "visible" : "none",
+							},
 							paint: {
 								"raster-resampling": "linear",
 								"raster-contrast": 0.1,
@@ -954,9 +1105,60 @@ export default function App() {
 							type: "raster",
 							source: "osm-ward-hd",
 							minzoom: 16.15,
+							layout: {
+								visibility:
+									mapStyleModeRef.current === "standard" ? "visible" : "none",
+							},
 							paint: {
 								"raster-resampling": "linear",
 								"raster-contrast": 0.12,
+								"raster-saturation": 0.08,
+								"raster-fade-duration": 120,
+							},
+						},
+						{
+							id: "sat-region",
+							type: "raster",
+							source: "sat-region",
+							layout: {
+								visibility:
+									mapStyleModeRef.current === "satellite" ? "visible" : "none",
+							},
+							paint: {
+								"raster-resampling": "linear",
+								"raster-contrast": 0.06,
+								"raster-saturation": 0.08,
+								"raster-fade-duration": 120,
+							},
+						},
+						{
+							id: "sat-province",
+							type: "raster",
+							source: "sat-province",
+							minzoom: 13.15,
+							layout: {
+								visibility:
+									mapStyleModeRef.current === "satellite" ? "visible" : "none",
+							},
+							paint: {
+								"raster-resampling": "linear",
+								"raster-contrast": 0.06,
+								"raster-saturation": 0.08,
+								"raster-fade-duration": 120,
+							},
+						},
+						{
+							id: "sat-ward-hd",
+							type: "raster",
+							source: "sat-ward-hd",
+							minzoom: 15.15,
+							layout: {
+								visibility:
+									mapStyleModeRef.current === "satellite" ? "visible" : "none",
+							},
+							paint: {
+								"raster-resampling": "linear",
+								"raster-contrast": 0.06,
 								"raster-saturation": 0.08,
 								"raster-fade-duration": 120,
 							},
@@ -1334,7 +1536,24 @@ export default function App() {
 			mapRoutesRef.current.clear();
 			if (map.current) map.current.remove();
 		};
-	}, [tileServerUrl, isLoggedIn]);
+	}, [tileServerUrl, satelliteTileUrl, isLoggedIn]);
+
+	useEffect(() => {
+		if (!map.current || !isMapReady) return;
+		const standardLayers = ["osm-region", "osm-province", "osm-ward-hd"];
+		const satelliteLayers = ["sat-region", "sat-province", "sat-ward-hd"];
+		const showSat = mapStyleMode === "satellite";
+		standardLayers.forEach((layerId) => {
+			if (map.current?.getLayer(layerId)) {
+				map.current.setLayoutProperty(layerId, "visibility", showSat ? "none" : "visible");
+			}
+		});
+		satelliteLayers.forEach((layerId) => {
+			if (map.current?.getLayer(layerId)) {
+				map.current.setLayoutProperty(layerId, "visibility", showSat ? "visible" : "none");
+			}
+		});
+	}, [mapStyleMode, isMapReady]);
 
 	// Update Layers (Circles & Lines)
 	const updateLayers = () => {
@@ -2018,7 +2237,7 @@ export default function App() {
 	};
 
 	// CRUD Actions
-	const handleAdd = (submittedFormData?: any) => {
+	const handleAdd = async (submittedFormData?: any) => {
 		const formData = submittedFormData ?? formDataRef.current;
 		if (!canAccessCategory(formData.category)) {
 			alert("Tài khoản của bạn không được phân quyền thao tác trên danh mục này.");
@@ -2036,15 +2255,22 @@ export default function App() {
 			return;
 		}
 
+		const catName = getCategoryDisplayName(formData.category);
+		const itemTitle = String(formData.title || "").trim();
+		const confirmed = await appConfirm(
+			`Xác nhận thêm mới ${catName}${itemTitle ? ` "${itemTitle}"` : ""} vào bản đồ?`,
+			{ confirmText: "Thêm mới", cancelText: "Hủy", requireText: "thêm mới" },
+		);
+		if (!confirmed) return;
+
 		const nowLocalStr = getLocalDateTimeStr(); // YYYY-MM-DDTHH:mm (Local Time)
-		const currentDateStr = getLocalDateStr(); // YYYY-MM-DD (Local Time)
 		const actorUser = getCurrentActorUsername();
 
 		const baseItem = {
 			lng: effectiveCoords[0],
 			lat: effectiveCoords[1],
 			id: Date.now(),
-			ngay_tao: currentDateStr,
+			ngay_tao: nowLocalStr,
 			nguoi_tao: actorUser,
 			nguoi_cap_nhat: actorUser,
 			ngay_cap_nhat: nowLocalStr,
@@ -2181,7 +2407,6 @@ export default function App() {
 			newData.tuyenduong = [...data.tuyenduong, newItem];
 
 		saveOfflineData(newData);
-		const catName = getCategoryDisplayName(formData.category);
 		const itemName = getEntityTitle(newItem);
 		const coordSummary =
 			formData.category === "tuyenduong-list" && newItem.type === "line"
@@ -2239,54 +2464,85 @@ export default function App() {
 		});
 	};
 
-	const handleDelete = (id: string | number, category: string) => {
-		const newData = { ...data };
+	const handleDelete = async (
+		id: string | number,
+		category: string,
+		options?: { skipConfirm?: boolean },
+	) => {
 		const targetIdStr = id ? String(id) : "";
 		let deletedItem: any = null;
 
 		if (category === "vuviec-list") {
-			deletedItem = newData.vuviec.find((v) => String(v.id || v.loai) === targetIdStr);
+			deletedItem = data.vuviec.find((v) => String(v.id || v.loai) === targetIdStr);
+		} else if (category === "xa-list") {
+			deletedItem = data.xaphuong.find((x) => String(x.ten_xa) === targetIdStr);
+		} else if (category === "camera-list") {
+			deletedItem = data.camera.find((c) => String(c.id || c.ten) === targetIdStr);
+		} else if (category === "doituong-list") {
+			deletedItem = data.doituong.find((d) => String(d.id || d.hoten) === targetIdStr);
+		} else if (category === "coquan-list") {
+			deletedItem = data.coquan.find(
+				(c) => String(c.id || c.ten) === targetIdStr || String(c.ten) === targetIdStr,
+			);
+		} else if (category === "cskd-list") {
+			deletedItem = data.cskd.find(
+				(c) => String(c.id || c.ten) === targetIdStr || String(c.ten) === targetIdStr,
+			);
+		} else if (category === "diemnong-list") {
+			deletedItem = data.diemnong.find((d) => String(d.id || d.ten) === targetIdStr);
+		} else if (category === "tuyenduong-list") {
+			deletedItem = data.tuyenduong.find((t) => String(t.id || t.ten) === targetIdStr);
+		}
+
+		const catName = getCategoryDisplayName(category);
+		const delTitle = deletedItem ? getEntityTitle(deletedItem) : targetIdStr;
+
+		if (!options?.skipConfirm) {
+			const confirmed = await appConfirm(
+				`Bạn có chắc chắn muốn xóa ${catName} "${delTitle}" khỏi bản đồ?`,
+				{ confirmText: "Xóa", cancelText: "Hủy", danger: true, requireText: "xóa" },
+			);
+			if (!confirmed) return;
+		}
+
+		const newData = { ...data };
+		if (category === "vuviec-list") {
 			newData.vuviec = newData.vuviec.filter((v) => String(v.id || v.loai) !== targetIdStr);
 		} else if (category === "xa-list") {
-			deletedItem = newData.xaphuong.find((x) => String(x.ten_xa) === targetIdStr);
 			newData.xaphuong = newData.xaphuong.filter((x) => String(x.ten_xa) !== targetIdStr);
 		} else if (category === "camera-list") {
-			deletedItem = newData.camera.find((c) => String(c.id || c.ten) === targetIdStr);
 			newData.camera = newData.camera.filter((c) => String(c.id || c.ten) !== targetIdStr);
 		} else if (category === "doituong-list") {
-			deletedItem = newData.doituong.find((d) => String(d.id || d.hoten) === targetIdStr);
 			newData.doituong = newData.doituong.filter(
 				(d) => String(d.id || d.hoten) !== targetIdStr,
 			);
 		} else if (category === "coquan-list") {
-			deletedItem = newData.coquan.find(
-				(c) => String(c.id || c.ten) === targetIdStr || String(c.ten) === targetIdStr,
-			);
 			newData.coquan = newData.coquan.filter(
 				(c) => String(c.id || c.ten) !== targetIdStr && String(c.ten) !== targetIdStr,
 			);
 		} else if (category === "cskd-list") {
-			deletedItem = newData.cskd.find(
-				(c) => String(c.id || c.ten) === targetIdStr || String(c.ten) === targetIdStr,
-			);
 			newData.cskd = newData.cskd.filter(
 				(c) => String(c.id || c.ten) !== targetIdStr && String(c.ten) !== targetIdStr,
 			);
 		} else if (category === "diemnong-list") {
-			deletedItem = newData.diemnong.find((d) => String(d.id || d.ten) === targetIdStr);
 			newData.diemnong = newData.diemnong.filter(
 				(d) => String(d.id || d.ten) !== targetIdStr,
 			);
 		} else if (category === "tuyenduong-list") {
-			deletedItem = newData.tuyenduong.find((t) => String(t.id || t.ten) === targetIdStr);
 			newData.tuyenduong = newData.tuyenduong.filter(
 				(t) => String(t.id || t.ten) !== targetIdStr,
 			);
 		}
 
 		saveOfflineData(newData);
-		const catName = getCategoryDisplayName(category);
-		const delTitle = deletedItem ? getEntityTitle(deletedItem) : targetIdStr;
+		document.querySelectorAll(".maplibregl-popup").forEach((el) => el.remove());
+		setSelectedDetails((prev: any) => {
+			if (!prev || prev.category !== category) return prev;
+			const prevKeys = [prev.id, prev.loai, prev.ten, prev.ten_xa, prev.hoten]
+				.filter((k) => k !== undefined && k !== null)
+				.map((k) => String(k));
+			return prevKeys.includes(targetIdStr) ? null : prev;
+		});
 		const creatorNote = deletedItem?.nguoi_tao
 			? ` (do tài khoản ${deletedItem.nguoi_tao} tạo)`
 			: "";
@@ -2336,11 +2592,19 @@ export default function App() {
 		});
 	};
 
-	const handleAddNewDoiTuongFromVuViec = (newDt: any) => {
+	const handleAddNewDoiTuongFromVuViec = async (newDt: any): Promise<boolean> => {
+		const dtName = getEntityTitle(newDt);
+		const confirmed = await appConfirm(`Xác nhận thêm mới Đối tượng "${dtName}"?`, {
+			confirmText: "Thêm mới",
+			cancelText: "Hủy",
+			requireText: "thêm mới",
+		});
+		if (!confirmed) return false;
+
 		const actorUser = getCurrentActorUsername();
 		const stampedDt = {
 			...newDt,
-			ngay_tao: newDt.ngay_tao || getLocalDateStr(),
+			ngay_tao: newDt.ngay_tao || getLocalDateTimeStr(),
 			nguoi_tao: newDt.nguoi_tao || actorUser,
 			nguoi_cap_nhat: actorUser,
 			ngay_cap_nhat: getLocalDateTimeStr(),
@@ -2350,7 +2614,6 @@ export default function App() {
 			doituong: [...data.doituong, stampedDt],
 		};
 		saveOfflineData(newData);
-		const dtName = getEntityTitle(stampedDt);
 		authService.logAction({
 			eventType: "DATA_CREATED",
 			status: "success",
@@ -2358,6 +2621,7 @@ export default function App() {
 			targetName: dtName,
 			message: `Thêm nhanh Đối tượng nghi vấn từ hồ sơ Vụ việc: "${dtName}"`,
 		});
+		return true;
 	};
 
 	const handleViewDetails = (id: string | number, category: string) => {
@@ -2451,7 +2715,18 @@ export default function App() {
 		};
 	};
 
-	const handleUpdateIncident = (updated: any) => {
+	const confirmUpdateAction = (category: string, itemTitle: string) =>
+		appConfirm(
+			`Xác nhận cập nhật thông tin ${getCategoryDisplayName(category)}${itemTitle ? ` "${itemTitle}"` : ""}?`,
+			{
+				confirmText: "Cập nhật",
+				cancelText: "Hủy",
+				requireText: ["cập nhật", "sửa"],
+			},
+		);
+
+	const handleUpdateIncident = async (updated: any) => {
+		if (!(await confirmUpdateAction("vuviec-list", getEntityTitle(updated)))) return;
 		const newData = { ...data };
 		const updatedIdStr = String(updated.id || updated.loai);
 		const index = newData.vuviec.findIndex((v) => String(v.id || v.loai) === updatedIdStr);
@@ -2479,7 +2754,8 @@ export default function App() {
 		setEditIncidentData(null);
 	};
 
-	const handleUpdateCamera = (updated: any) => {
+	const handleUpdateCamera = async (updated: any) => {
+		if (!(await confirmUpdateAction("camera-list", getEntityTitle(updated)))) return;
 		const newData = { ...data };
 		const updatedIdStr = String(updated.id || updated.ten);
 		const index = newData.camera.findIndex((c) => String(c.id || c.ten) === updatedIdStr);
@@ -2507,7 +2783,8 @@ export default function App() {
 		setEditCameraData(null);
 	};
 
-	const handleUpdateDoiTuong = (updated: any) => {
+	const handleUpdateDoiTuong = async (updated: any) => {
+		if (!(await confirmUpdateAction("doituong-list", getEntityTitle(updated)))) return;
 		const newData = { ...data };
 		const updatedIdStr = String(updated.id || updated.hoten);
 		const index = newData.doituong.findIndex((d) => String(d.id || d.hoten) === updatedIdStr);
@@ -2535,7 +2812,8 @@ export default function App() {
 		setEditDoiTuongData(null);
 	};
 
-	const handleUpdateCoQuan = (updated: any) => {
+	const handleUpdateCoQuan = async (updated: any) => {
+		if (!(await confirmUpdateAction("coquan-list", getEntityTitle(updated)))) return;
 		const newData = { ...data };
 		const originalName = updated._originalTen || updated.ten;
 		const index = newData.coquan.findIndex((c) => String(c.ten) === String(originalName));
@@ -2565,7 +2843,8 @@ export default function App() {
 		setEditCoQuanData(null);
 	};
 
-	const handleUpdateCskd = (updated: any) => {
+	const handleUpdateCskd = async (updated: any) => {
+		if (!(await confirmUpdateAction("cskd-list", getEntityTitle(updated)))) return;
 		const newData = { ...data };
 		const originalName = updated._originalTen || updated.ten;
 		const index = newData.cskd.findIndex((c) => String(c.ten) === String(originalName));
@@ -2595,7 +2874,8 @@ export default function App() {
 		setEditCskdData(null);
 	};
 
-	const handleUpdateDiemNong = (updated: any) => {
+	const handleUpdateDiemNong = async (updated: any) => {
+		if (!(await confirmUpdateAction("diemnong-list", getEntityTitle(updated)))) return;
 		const newData = { ...data };
 		const originalName = updated._originalTen || updated.ten;
 		const index = newData.diemnong.findIndex(
@@ -2632,7 +2912,8 @@ export default function App() {
 		setEditDiemNongData(null);
 	};
 
-	const handleUpdateTuyenDuong = (updated: any) => {
+	const handleUpdateTuyenDuong = async (updated: any) => {
+		if (!(await confirmUpdateAction("tuyenduong-list", getEntityTitle(updated)))) return;
 		const newData = { ...data };
 		const originalName = updated._originalTen || updated.ten;
 		const index = newData.tuyenduong.findIndex(
@@ -2675,13 +2956,18 @@ export default function App() {
 		setRouteCoordinates(routeData.coordinates || []);
 	};
 
-	const handleImportExcelData = (targetCategory: string, importedItems: any[]) => {
+	const handleImportExcelData = async (targetCategory: string, importedItems: any[]) => {
+		const catName = getCategoryDisplayName(targetCategory);
+		const confirmed = await appConfirm(
+			`Xác nhận thêm mới ${importedItems.length} bản ghi từ Excel vào danh mục ${catName}?`,
+			{ confirmText: "Thêm mới", cancelText: "Hủy", requireText: "thêm mới" },
+		);
+		if (!confirmed) return;
 		const actorUser = getCurrentActorUsername();
-		const nowDate = getLocalDateStr();
 		const nowDateTime = getLocalDateTimeStr();
 		const stampedItems = importedItems.map((item) => ({
 			...item,
-			ngay_tao: item.ngay_tao || nowDate,
+			ngay_tao: item.ngay_tao || nowDateTime,
 			nguoi_tao: item.nguoi_tao || actorUser,
 			nguoi_cap_nhat: actorUser,
 			ngay_cap_nhat: nowDateTime,
@@ -2704,7 +2990,6 @@ export default function App() {
 			newData.tuyenduong = [...newData.tuyenduong, ...stampedItems];
 		}
 		saveOfflineData(newData);
-		const catName = getCategoryDisplayName(targetCategory);
 		authService.logAction({
 			eventType: "DATA_IMPORTED",
 			status: "success",
@@ -2959,10 +3244,22 @@ export default function App() {
 			.includes(String(searchQuery ?? "").toLowerCase()),
 	);
 
+	const getResponsiveMapPadding = (extra = 24) => {
+		const gap = Math.min(16, Math.max(8, window.innerWidth * 0.01));
+		const headerH = Math.min(60, Math.max(46, window.innerHeight * 0.056));
+		const sidebarW = Math.min(310, Math.max(236, window.innerWidth * 0.19));
+		return {
+			top: Math.round(gap + headerH + extra),
+			bottom: Math.round(gap + 38),
+			left: isMenuOpen ? Math.round(gap + sidebarW + extra) : Math.round(gap + extra),
+			right: Math.round(gap + extra + 16),
+		};
+	};
+
 	const panToHomeCenter = () => {
 		// Đưa khung nhìn về trọn vẹn địa giới Phường Bình Minh
 		map.current?.fitBounds(BINH_MINH_BOUNDS, {
-			padding: { top: 100, bottom: 50, left: isMenuOpen ? 360 : 60, right: 80 },
+			padding: getResponsiveMapPadding(24),
 			duration: 1000,
 		});
 	};
@@ -2970,8 +3267,33 @@ export default function App() {
 	const fitToProvince = () => {
 		// Đưa khung nhìn ra toàn cảnh Tỉnh Tây Ninh
 		map.current?.fitBounds(TAY_NINH_BOUNDS, {
-			padding: { top: 90, bottom: 40, left: isMenuOpen ? 350 : 50, right: 70 },
+			padding: getResponsiveMapPadding(16),
 			duration: 1200,
+		});
+	};
+
+	const handleChangeMapStyle = (nextMode: "standard" | "satellite") => {
+		if (
+			nextMode === "satellite" &&
+			Boolean((window as any).ipcRenderer) &&
+			mapStatus?.satellite &&
+			!mapStatus.satellite.isLoaded
+		) {
+			setUpdateMessage({
+				text: "Chưa có tệp bản đồ vệ tinh (.mbtiles). Vui lòng chọn tệp vệ tinh để kích hoạt.",
+				isError: true,
+			});
+			setShowOfflineMapModal(true);
+			return;
+		}
+		setMapStyleMode(nextMode);
+		authService.logAction({
+			eventType: "SYSTEM_ACTION",
+			status: "info",
+			message:
+				nextMode === "satellite"
+					? "Chuyển sang chế độ xem bản đồ vệ tinh (Hybrid)"
+					: "Chuyển sang chế độ xem bản đồ chuẩn (Đường phố)",
 		});
 	};
 
@@ -3052,6 +3374,9 @@ export default function App() {
 				data={scopedData}
 				hiddenLayers={hiddenLayers}
 				setHiddenLayers={setHiddenLayers}
+				hiddenSidebarLayers={hiddenSidebarLayers}
+				onToggleSidebarLayer={handleToggleSidebarLayer}
+				onSetAllSidebarLayers={handleSetAllSidebarLayers}
 				getFilteredData={getFilteredData}
 				handleItemHover={handleItemHover}
 				handleItemClick={handleItemClick}
@@ -3066,8 +3391,10 @@ export default function App() {
 				onClose={() => setShowOfflineMapModal(false)}
 				mapStatus={mapStatus}
 				isUpdatingMap={isUpdatingMap}
+				updatingMapType={updatingMapType}
 				updateMessage={updateMessage}
-				onTriggerUpdateMap={triggerUpdateMap}
+				onTriggerUpdateMap={() => triggerUpdateMap("standard")}
+				onTriggerUpdateSatelliteMap={() => triggerUpdateMap("satellite")}
 			/>
 
 			<SystemHistoryModal
@@ -3173,7 +3500,7 @@ export default function App() {
 					setActiveMenu(menuId);
 					setShowImportModal(true);
 				}}
-				onDeleteSingle={handleDelete}
+				onDeleteSingle={(id, cat) => handleDelete(id, cat, { skipConfirm: true })}
 				onBulkDelete={handleBulkDelete}
 			/>
 
@@ -3295,6 +3622,9 @@ export default function App() {
 				onFitProvince={fitToProvince}
 				showBoundary={showBoundary}
 				onToggleBoundary={toggleBoundaryVisibility}
+				mapStyleMode={mapStyleMode}
+				onChangeMapStyle={handleChangeMapStyle}
+				hasSatelliteMap={Boolean(mapStatus?.satellite?.isLoaded)}
 			/>
 
 			<AnimatePresence>

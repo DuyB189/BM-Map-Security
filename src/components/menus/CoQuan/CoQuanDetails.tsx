@@ -8,9 +8,7 @@ interface Props {
 
 export default function CoQuanDetails({ details, onClose }: Props) {
   const handleDelete = () => {
-    if (window.confirm(`Bạn có chắc chắn muốn xóa cơ quan "${details.ten}" khỏi bản đồ?`)) {
-      window.dispatchEvent(new CustomEvent('delete-gis', { detail: { id: details.ten, category: 'coquan-list' } }));
-    }
+    window.dispatchEvent(new CustomEvent('delete-gis', { detail: { id: details.ten, category: 'coquan-list' } }));
   };
 
   return (

@@ -1,5 +1,6 @@
-import { X, Database, RefreshCw, CheckCircle, AlertTriangle, HardDrive } from "lucide-react";
+import { X, Database, RefreshCw, CheckCircle, AlertTriangle, HardDrive, Satellite, Map as MapIcon } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
+import { formatDateTime } from "../utils/date";
 
 interface MapStatusInfo {
 	exists: boolean;
@@ -7,6 +8,8 @@ interface MapStatusInfo {
 	sizeBytes: number;
 	modifiedTime: any;
 	isLoaded: boolean;
+	maxZoom?: number;
+	satellite?: MapStatusInfo;
 }
 
 interface OfflineMapModalProps {
@@ -14,8 +17,10 @@ interface OfflineMapModalProps {
 	onClose: () => void;
 	mapStatus: MapStatusInfo | null;
 	isUpdatingMap: boolean;
+	updatingMapType?: "standard" | "satellite" | null;
 	updateMessage: { text: string; isError: boolean } | null;
 	onTriggerUpdateMap: () => void;
+	onTriggerUpdateSatelliteMap?: () => void;
 }
 
 export default function OfflineMapModal({
@@ -23,10 +28,15 @@ export default function OfflineMapModal({
 	onClose,
 	mapStatus,
 	isUpdatingMap,
+	updatingMapType = null,
 	updateMessage,
 	onTriggerUpdateMap,
+	onTriggerUpdateSatelliteMap,
 }: OfflineMapModalProps) {
 	const isElectron = Boolean((window as any).ipcRenderer);
+	const satStatus = mapStatus?.satellite;
+	const isUpdatingStandard = updatingMapType === "standard" || (isUpdatingMap && !updatingMapType);
+	const isUpdatingSat = updatingMapType === "satellite";
 
 	return (
 		<AnimatePresence>
@@ -37,7 +47,7 @@ export default function OfflineMapModal({
 						animate={{ opacity: 1, scale: 1, y: 0 }}
 						exit={{ opacity: 0, scale: 0.95, y: 10 }}
 						transition={{ duration: 0.2 }}
-						className="bg-white rounded-3xl w-full max-w-md shadow-2xl border border-slate-200 overflow-hidden">
+						className="bg-white rounded-3xl w-full max-w-lg shadow-2xl border border-slate-200 overflow-hidden">
 						<div className="px-6 py-5 border-b border-slate-100 bg-slate-50 flex items-center justify-between">
 							<div className="flex items-center gap-3">
 								<div className="p-2.5 bg-sky-600 text-white rounded-xl shadow-md shadow-sky-200">
@@ -61,31 +71,101 @@ export default function OfflineMapModal({
 
 						<div className="p-6 space-y-4">
 							{isElectron && mapStatus ? (
-								<div className="bg-slate-50 rounded-2xl p-4 text-xs text-slate-600 border border-slate-200/80 space-y-2.5">
-									<div className="flex justify-between items-center">
-										<span className="font-semibold text-slate-500">Trạng thái:</span>
-										<span
-											className={`font-bold px-2.5 py-0.5 rounded-full text-[11px] ${
-												mapStatus.isLoaded
-													? "text-emerald-700 bg-emerald-100"
-													: "text-amber-700 bg-amber-100"
+								<div className="space-y-3">
+									{/* Bản đồ chuẩn */}
+									<div className="bg-slate-50 rounded-2xl p-4 text-xs text-slate-600 border border-slate-200/80 space-y-2.5">
+										<div className="flex items-center justify-between">
+											<div className="flex items-center gap-2 font-extrabold text-slate-800">
+												<MapIcon className="w-4 h-4 text-sky-600" />
+												<span>Bản đồ chuẩn (Đường phố)</span>
+											</div>
+											<span
+												className={`font-bold px-2.5 py-0.5 rounded-full text-[11px] ${
+													mapStatus.isLoaded
+														? "text-emerald-700 bg-emerald-100"
+														: "text-amber-700 bg-amber-100"
+												}`}>
+												{mapStatus.isLoaded ? "Đã kết nối Offline" : "Chưa nạp"}
+											</span>
+										</div>
+										<div className="flex justify-between items-center border-t border-slate-200/60 pt-2">
+											<span className="font-semibold text-slate-500">Dung lượng tệp:</span>
+											<span className="font-bold text-slate-800 font-mono">
+												{(mapStatus.sizeBytes / (1024 * 1024)).toFixed(1)} MB
+											</span>
+										</div>
+										<div className="flex justify-between items-center border-t border-slate-200/60 pt-2">
+											<span className="font-semibold text-slate-500">Cập nhật gần nhất:</span>
+											<span className="font-bold text-slate-800">
+												{mapStatus.modifiedTime
+													? formatDateTime(mapStatus.modifiedTime)
+													: "Mặc định"}
+											</span>
+										</div>
+										<button
+											onClick={onTriggerUpdateMap}
+											disabled={!isElectron || isUpdatingMap}
+											className={`w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs font-bold uppercase tracking-wider transition-all shadow-sm ${
+												!isElectron || isUpdatingMap
+													? "bg-slate-100 border border-slate-200 text-slate-400 cursor-not-allowed shadow-none"
+													: "bg-sky-600 border border-sky-600 hover:bg-sky-700 text-white hover:shadow-md cursor-pointer"
 											}`}>
-											{mapStatus.isLoaded ? "Đã kết nối Offline" : "Chưa nạp"}
-										</span>
+											<RefreshCw className={`w-4 h-4 ${isUpdatingStandard ? "animate-spin" : ""}`} />
+											<span>
+												{isUpdatingStandard
+													? "Đang sao chép & nạp bản đồ..."
+													: "Chọn tệp bản đồ chuẩn (.mbtiles)"}
+											</span>
+										</button>
 									</div>
-									<div className="flex justify-between items-center border-t border-slate-200/60 pt-2">
-										<span className="font-semibold text-slate-500">Dung lượng tệp:</span>
-										<span className="font-bold text-slate-800 font-mono">
-											{(mapStatus.sizeBytes / (1024 * 1024)).toFixed(1)} MB
-										</span>
-									</div>
-									<div className="flex justify-between items-center border-t border-slate-200/60 pt-2">
-										<span className="font-semibold text-slate-500">Cập nhật gần nhất:</span>
-										<span className="font-bold text-slate-800">
-											{mapStatus.modifiedTime
-												? new Date(mapStatus.modifiedTime).toLocaleString("vi-VN")
-												: "Mặc định"}
-										</span>
+
+									{/* Bản đồ vệ tinh */}
+									<div className="bg-emerald-50/40 rounded-2xl p-4 text-xs text-slate-600 border border-emerald-200/80 space-y-2.5">
+										<div className="flex items-center justify-between">
+											<div className="flex items-center gap-2 font-extrabold text-slate-800">
+												<Satellite className="w-4 h-4 text-emerald-600" />
+												<span>Bản đồ vệ tinh (Hybrid)</span>
+											</div>
+											<span
+												className={`font-bold px-2.5 py-0.5 rounded-full text-[11px] ${
+													satStatus?.isLoaded
+														? "text-emerald-700 bg-emerald-100"
+														: "text-amber-700 bg-amber-100"
+												}`}>
+												{satStatus?.isLoaded ? "Đã kết nối Offline" : "Chưa nạp"}
+											</span>
+										</div>
+										<div className="flex justify-between items-center border-t border-emerald-200/60 pt-2">
+											<span className="font-semibold text-slate-500">Dung lượng tệp:</span>
+											<span className="font-bold text-slate-800 font-mono">
+												{satStatus ? `${(satStatus.sizeBytes / (1024 * 1024)).toFixed(1)} MB` : "0.0 MB"}
+											</span>
+										</div>
+										<div className="flex justify-between items-center border-t border-emerald-200/60 pt-2">
+											<span className="font-semibold text-slate-500">Cập nhật gần nhất:</span>
+											<span className="font-bold text-slate-800">
+												{satStatus?.modifiedTime
+													? formatDateTime(satStatus.modifiedTime)
+													: "Chưa có"}
+											</span>
+										</div>
+										{onTriggerUpdateSatelliteMap && (
+											<button
+												onClick={onTriggerUpdateSatelliteMap}
+												disabled={!isElectron || isUpdatingMap}
+												className={`w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs font-bold uppercase tracking-wider transition-all shadow-sm ${
+													!isElectron || isUpdatingMap
+														? "bg-slate-100 border border-slate-200 text-slate-400 cursor-not-allowed shadow-none"
+														: "bg-emerald-600 border border-emerald-600 hover:bg-emerald-700 text-white hover:shadow-md cursor-pointer"
+												}`}>
+												<RefreshCw className={`w-4 h-4 ${isUpdatingSat ? "animate-spin" : ""}`} />
+												<span>
+													{isUpdatingSat
+														? "Đang sao chép & nạp vệ tinh..."
+														: "Chọn tệp bản đồ vệ tinh (.mbtiles)"}
+												</span>
+											</button>
+										)}
 									</div>
 								</div>
 							) : (
@@ -97,22 +177,6 @@ export default function OfflineMapModal({
 									</span>
 								</div>
 							)}
-
-							<button
-								onClick={onTriggerUpdateMap}
-								disabled={!isElectron || isUpdatingMap}
-								className={`w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-xs font-bold uppercase tracking-wider transition-all shadow-sm ${
-									!isElectron || isUpdatingMap
-										? "bg-slate-100 border border-slate-200 text-slate-400 cursor-not-allowed shadow-none"
-										: "bg-sky-600 border border-sky-600 hover:bg-sky-700 text-white hover:shadow-md cursor-pointer"
-								}`}>
-								<RefreshCw className={`w-4 h-4 ${isUpdatingMap ? "animate-spin" : ""}`} />
-								<span>
-									{isUpdatingMap
-										? "Đang sao chép & nạp bản đồ..."
-										: "Chọn tệp bản đồ (.mbtiles) mới"}
-								</span>
-							</button>
 
 							<AnimatePresence>
 								{updateMessage && (

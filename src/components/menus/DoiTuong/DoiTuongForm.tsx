@@ -1,4 +1,7 @@
 import React, { useState } from "react";
+import { formatDate } from "../../../utils/date";
+import { getLocalDateStr } from "../../../utils/dateUtils";
+import VietnameseDatePicker from "../../VietnameseDatePicker";
 import { Camera, Plus, Trash2, X, History, Tag } from "lucide-react";
 import {
 	compressImageToDataUrl,
@@ -14,7 +17,7 @@ interface Props {
 
 export default function DoiTuongForm({ formData, setFormData }: Props) {
 	const [imgError, setImgError] = useState<string | null>(null);
-	const [actDate, setActDate] = useState(() => new Date().toISOString().slice(0, 10));
+	const [actDate, setActDate] = useState(() => getLocalDateStr());
 	const [actType, setActType] = useState<string>("Tiền án");
 	const [actContent, setActContent] = useState("");
 
@@ -55,7 +58,7 @@ export default function DoiTuongForm({ formData, setFormData }: Props) {
 		if (!actContent.trim()) return;
 		const newLog: PersonActivityLog = {
 			id: `ACT-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-			ngay: actDate || new Date().toISOString().slice(0, 10),
+			ngay: actDate || getLocalDateStr(),
 			loai_su_kien: actType,
 			noi_dung: actContent.trim(),
 		};
@@ -232,11 +235,13 @@ export default function DoiTuongForm({ formData, setFormData }: Props) {
 
 				<div className="bg-slate-50 border border-slate-200 rounded-2xl p-3 space-y-2.5">
 					<div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-						<input
-							type="date"
+						<VietnameseDatePicker
+							mode="date"
+							compact
 							value={actDate}
-							onChange={(e) => setActDate(e.target.value)}
-							className="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 outline-none focus:border-cyan-500"
+							onChange={setActDate}
+							placeholder="Ngày ghi nhận"
+							title="Ngày ghi nhận"
 						/>
 						<select
 							value={actType}
@@ -285,7 +290,7 @@ export default function DoiTuongForm({ formData, setFormData }: Props) {
 												{log.loai_su_kien}
 											</span>
 											<span className="text-[10px] font-mono font-bold text-slate-400">
-												{log.ngay}
+												{formatDate(log.ngay)}
 											</span>
 										</div>
 										<p className="text-xs text-slate-700 mt-1 leading-relaxed">

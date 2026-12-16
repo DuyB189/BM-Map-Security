@@ -10,14 +10,11 @@ export default function DiemNongDetails({ details, onClose }: Props) {
 
   const handleDelete = () => {
     const identifier = details.id || details.ten;
-    if (window.confirm(`Bạn có chắc chắn muốn xóa điểm nóng "${details.ten}" khỏi bản đồ?`)) {
-      window.dispatchEvent(
-        new CustomEvent('delete-gis', {
-          detail: { id: identifier, category: 'diemnong-list' }
-        })
-      );
-      onClose();
-    }
+    window.dispatchEvent(
+      new CustomEvent('delete-gis', {
+        detail: { id: identifier, category: 'diemnong-list' }
+      })
+    );
   };
 
   const renderSeverityBadge = (level: string) => {

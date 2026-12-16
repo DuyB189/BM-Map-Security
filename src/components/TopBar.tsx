@@ -85,13 +85,20 @@ export default function TopBar({
 	return (
 		<>
 			{/* THANH ĐIỀU KHIỂN CHÍNH ĐỒNG BỘ TRÊN CÙNG */}
-			<header className="absolute top-3 left-4 right-4 h-16 bg-white rounded-2xl z-[1000] flex items-center justify-between px-3.5 sm:px-5 shadow-lg border border-slate-200/90 select-none gap-3">
+			<header
+				style={{
+					top: "var(--ui-gap)",
+					left: "var(--ui-gap)",
+					right: "var(--ui-gap)",
+					height: "var(--header-height)",
+				}}
+				className="absolute bg-white rounded-xl lg:rounded-2xl z-[1000] flex items-center justify-between px-2.5 lg:px-4 shadow-lg border border-slate-200/90 select-none gap-2 lg:gap-3">
 				{/* Cụm Trái: Nút Ẩn/Hiện Danh Mục + Quốc huy/Biểu trưng + Tên Hệ Thống */}
-				<div className="flex items-center gap-3 min-w-0">
+				<div className="flex items-center gap-2 lg:gap-3 min-w-0">
 					<button
 						type="button"
 						onClick={() => setIsMenuOpen(!isMenuOpen)}
-						className={`h-10 px-3 rounded-xl flex items-center gap-2 text-[13px] font-bold border transition-all cursor-pointer shrink-0 ${
+						className={`h-8 lg:h-9 xl:h-10 px-2.5 lg:px-3 rounded-lg lg:rounded-xl flex items-center gap-1.5 text-xs xl:text-[13px] font-bold border transition-all cursor-pointer shrink-0 whitespace-nowrap ${
 							isMenuOpen
 								? "bg-sky-50 text-sky-700 border-sky-200 shadow-2xs"
 								: "bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200"
@@ -102,17 +109,17 @@ export default function TopBar({
 								: "Mở bảng danh mục lớp bản đồ bên trái"
 						}>
 						{isMenuOpen ? (
-							<PanelLeftClose className="w-4 h-4 shrink-0" />
+							<PanelLeftClose className="w-3.5 h-3.5 xl:w-4 xl:h-4 shrink-0" />
 						) : (
-							<PanelLeftOpen className="w-4 h-4 shrink-0" />
+							<PanelLeftOpen className="w-3.5 h-3.5 xl:w-4 xl:h-4 shrink-0" />
 						)}
 						<span className="hidden sm:inline">Danh mục</span>
 					</button>
 
-					<div className="h-7 w-px bg-slate-200 hidden md:block shrink-0" />
+					<div className="h-5 lg:h-6 w-px bg-slate-200 hidden md:block shrink-0" />
 
-					<div className="flex items-center gap-2.5 min-w-0">
-						<div className="w-10 h-10 rounded-xl bg-white border border-slate-200/80 hidden md:flex items-center justify-center shadow-xs shrink-0 overflow-hidden p-0.5">
+					<div className="flex items-center gap-2 min-w-0">
+						<div className="w-8 h-8 xl:w-9 xl:h-9 rounded-lg xl:rounded-xl bg-white border border-slate-200/80 hidden md:flex items-center justify-center shadow-xs shrink-0 overflow-hidden p-0.5">
 							<img
 								src="./app-icon.png"
 								alt="Logo Bản đồ ANTT"
@@ -123,12 +130,12 @@ export default function TopBar({
 							/>
 						</div>
 						<div className="min-w-0">
-							<h1 className="text-sm lg:text-[15px] font-extrabold tracking-tight text-slate-800 uppercase leading-tight truncate">
+							<h1 className="text-xs lg:text-[13px] xl:text-[15px] font-extrabold tracking-tight text-slate-800 uppercase leading-tight truncate">
 								BẢN ĐỒ AN NINH TRẬT TỰ — PHƯỜNG BÌNH MINH
 							</h1>
-							<div className="flex items-center gap-1.5 mt-0.5">
+							<div className="compact-hide-sub flex items-center gap-1.5 mt-0.5">
 								<span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
-								<p className="text-[11px] text-slate-500 font-semibold truncate">
+								<p className="text-[10px] xl:text-[11px] text-slate-500 font-semibold truncate">
 									Hệ thống Quản trị Địa bàn • Tỉnh Tây Ninh
 								</p>
 							</div>
@@ -137,7 +144,7 @@ export default function TopBar({
 				</div>
 
 				{/* Cụm Phải: Các chức năng nghiệp vụ chính có nhãn Tiếng Việt rõ ràng */}
-				<div className="flex items-center gap-2 shrink-0">
+				<div className="flex items-center gap-1.5 lg:gap-2 shrink-0">
 					{/* 1. Thêm điểm mới */}
 					<button
 						type="button"
@@ -145,16 +152,16 @@ export default function TopBar({
 							setIsAdding(!isAdding);
 							setSelectedCoords(null);
 						}}
-						className={`h-10 px-3.5 sm:px-4 rounded-xl text-[13px] font-bold flex items-center gap-2 border transition-all cursor-pointer ${
+						className={`h-8 lg:h-9 xl:h-10 px-2.5 lg:px-3 xl:px-3.5 rounded-lg lg:rounded-xl text-xs xl:text-[13px] font-bold flex items-center gap-1.5 border transition-all cursor-pointer whitespace-nowrap ${
 							isAdding
 								? "bg-rose-600 hover:bg-rose-700 border-rose-600 text-white shadow-sm"
 								: "bg-sky-600 hover:bg-sky-700 border-sky-600 text-white shadow-sm shadow-sky-200"
 						}`}
 						title="Đặt thêm điểm vụ việc, camera, đối tượng, cơ sở mới lên bản đồ">
 						{isAdding ? (
-							<X className="w-4 h-4 shrink-0" />
+							<X className="w-3.5 h-3.5 xl:w-4 xl:h-4 shrink-0" />
 						) : (
-							<Plus className="w-4 h-4 shrink-0" />
+							<Plus className="w-3.5 h-3.5 xl:w-4 xl:h-4 shrink-0" />
 						)}
 						<span>{isAdding ? "Hủy thêm điểm" : "Thêm điểm mới"}</span>
 					</button>
@@ -163,9 +170,9 @@ export default function TopBar({
 					<button
 						type="button"
 						onClick={onOpenCatalog}
-						className="h-10 px-3.5 rounded-xl text-[13px] font-bold bg-white hover:bg-slate-50 text-slate-700 hover:text-sky-700 border border-slate-200 hover:border-sky-300 flex items-center gap-2 transition-all cursor-pointer"
+						className="h-8 lg:h-9 xl:h-10 px-2.5 lg:px-3 xl:px-3.5 rounded-lg lg:rounded-xl text-xs xl:text-[13px] font-bold bg-white hover:bg-slate-50 text-slate-700 hover:text-sky-700 border border-slate-200 hover:border-sky-300 flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap"
 						title="Mở bảng danh sách dữ liệu lớn của toàn bộ 7 danh mục (Phím tắt: Ctrl + K)">
-						<Table2 className="w-4 h-4 text-sky-600 shrink-0" />
+						<Table2 className="w-3.5 h-3.5 xl:w-4 xl:h-4 text-sky-600 shrink-0" />
 						<span className="hidden md:inline">Bảng dữ liệu</span>
 					</button>
 
@@ -173,27 +180,27 @@ export default function TopBar({
 					<button
 						type="button"
 						onClick={onOpenStats}
-						className="h-10 px-3.5 rounded-xl text-[13px] font-bold bg-white hover:bg-slate-50 text-slate-700 hover:text-sky-700 border border-slate-200 hover:border-sky-300 flex items-center gap-2 transition-all cursor-pointer"
+						className="h-8 lg:h-9 xl:h-10 px-2.5 lg:px-3 xl:px-3.5 rounded-lg lg:rounded-xl text-xs xl:text-[13px] font-bold bg-white hover:bg-slate-50 text-slate-700 hover:text-sky-700 border border-slate-200 hover:border-sky-300 flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap"
 						title="Xem biểu đồ và số liệu thống kê an ninh trật tự theo tháng, quý, năm">
-						<BarChart3 className="w-4 h-4 text-emerald-600 shrink-0" />
+						<BarChart3 className="w-3.5 h-3.5 xl:w-4 xl:h-4 text-emerald-600 shrink-0" />
 						<span className="hidden lg:inline">Báo cáo thống kê</span>
 					</button>
 
-					<div className="h-7 w-px bg-slate-200 mx-0.5 hidden sm:block" />
+					<div className="h-5 lg:h-6 w-px bg-slate-200 mx-0.5 hidden sm:block" />
 
 					{/* 4. Nút mở Bảng điều khiển Hệ thống & Tài khoản */}
 					<div ref={settingsRef} className="relative">
 						<button
 							type="button"
 							onClick={() => setShowSettings(!showSettings)}
-							className={`h-10 px-3.5 rounded-xl text-[13px] font-bold flex items-center gap-2 border transition-all cursor-pointer ${
+							className={`h-8 lg:h-9 xl:h-10 px-2.5 lg:px-3 xl:px-3.5 rounded-lg lg:rounded-xl text-xs xl:text-[13px] font-bold flex items-center gap-1.5 border transition-all cursor-pointer whitespace-nowrap ${
 								showSettings
 									? "bg-slate-900 text-white border-slate-900 shadow-sm"
 									: "bg-slate-100/90 hover:bg-slate-200/80 text-slate-700 border-slate-200"
 							}`}
 							title="Mở bảng chức năng hệ thống, tài khoản, sao lưu và bản đồ nền">
 							<Settings
-								className={`w-4 h-4 shrink-0 ${isUpdatingMap ? "animate-spin" : ""}`}
+								className={`w-3.5 h-3.5 xl:w-4 xl:h-4 shrink-0 ${isUpdatingMap ? "animate-spin" : ""}`}
 							/>
 							<span className="hidden xl:inline">Hệ thống</span>
 							<ChevronDown

@@ -1,4 +1,5 @@
 import { BusinessLicenseInfo } from "../types";
+import { parseFlexibleLocalDate } from "./dateUtils";
 
 export const PERSON_TAG_OPTIONS: string[] = [
 	"Ma túy",
@@ -107,8 +108,8 @@ export function evaluateLicenseStatus(license?: BusinessLicenseInfo): {
 	}
 
 	if (license.ngay_het_han) {
-		const exp = new Date(license.ngay_het_han);
-		if (!isNaN(exp.getTime())) {
+		const exp = parseFlexibleLocalDate(license.ngay_het_han);
+		if (exp && !isNaN(exp.getTime())) {
 			const now = new Date();
 			const diffDays = Math.ceil((exp.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
 			if (diffDays < 0) return { label: "Hết hạn", tone: "rose" };

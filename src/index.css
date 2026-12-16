@@ -14,6 +14,16 @@
   --border: rgba(226, 232, 240, 0.8);
   --glass-border: rgba(255, 255, 255, 0.5);
   --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -4px rgba(0, 0, 0, 0.1);
+  --ui-gap: clamp(8px, 1vw, 16px);
+  --header-height: clamp(46px, 5.6vh, 60px);
+  --sidebar-width: clamp(236px, 19vw, 310px);
+  --sidebar-top: calc(var(--ui-gap) + var(--header-height) + clamp(6px, 0.8vh, 12px));
+}
+
+@media (max-height: 760px) {
+  .compact-hide-sub {
+    display: none;
+  }
 }
 
 html {

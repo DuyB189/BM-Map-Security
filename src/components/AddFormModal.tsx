@@ -13,11 +13,11 @@ interface AddFormModalProps {
   selectedCoords: [number, number] | null;
   setSelectedCoords?: (val: [number, number] | null) => void;
   onPickOnMap?: () => void;
-  handleAdd: (submittedFormData?: any) => void;
+  handleAdd: (submittedFormData?: any) => void | Promise<void>;
   routeCoordinates?: [number, number][];
   setRouteCoordinates?: (val: any) => void;
   doituongList: any[];
-  onAddNewDoiTuong: (dt: any) => void;
+  onAddNewDoiTuong: (dt: any) => void | Promise<boolean | void>;
 }
 
 export default function AddFormModal({

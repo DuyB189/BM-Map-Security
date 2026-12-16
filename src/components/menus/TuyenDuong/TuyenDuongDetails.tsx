@@ -9,14 +9,11 @@ interface Props {
 export default function TuyenDuongDetails({ details, onClose }: Props) {
   const handleDelete = () => {
     const identifier = details.id || details.ten;
-    if (window.confirm(`Bạn có chắc chắn muốn xóa tuyến đường "${details.ten}" khỏi bản đồ?`)) {
-      window.dispatchEvent(
-        new CustomEvent('delete-gis', {
-          detail: { id: identifier, category: 'tuyenduong-list' }
-        })
-      );
-      onClose();
-    }
+    window.dispatchEvent(
+      new CustomEvent('delete-gis', {
+        detail: { id: identifier, category: 'tuyenduong-list' }
+      })
+    );
   };
 
   const renderSeverityBadge = (level: string) => {
