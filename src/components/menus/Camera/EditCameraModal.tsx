@@ -15,12 +15,12 @@ export default function EditCameraModal({ editData, setEditData, handleSave, onP
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 bg-slate-900/55 z-[2000] flex items-center justify-center p-6">
+      <div className="fixed inset-0 bg-slate-900/55 z-[2000] flex items-center justify-center p-3 sm:p-4">
         <motion.div 
           initial={{ scale: 0.9, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
           exit={{ scale: 0.9, opacity: 0 }}
-          className="bg-white rounded-3xl w-[95vw] max-w-5xl shadow-2xl overflow-hidden max-h-[92vh] flex flex-col"
+          className="bg-white rounded-3xl w-[96vw] max-w-[1560px] shadow-2xl overflow-hidden max-h-[92vh] flex flex-col"
         >
           {/* Header */}
           <div className="p-6 border-b border-slate-100 flex items-center justify-between bg-slate-50">
@@ -128,7 +128,7 @@ export default function EditCameraModal({ editData, setEditData, handleSave, onP
             </div>
 
             {/* Coordinate Edit & MiniMap Column */}
-            <div className="w-full lg:w-[340px] xl:w-[370px] shrink-0 border-t lg:border-t-0 lg:border-l border-slate-100 bg-slate-50/70 p-4 flex flex-col gap-3 overflow-y-auto custom-scrollbar">
+            <div className="w-full lg:w-[300px] xl:w-[320px] 2xl:w-[350px] shrink-0 border-t lg:border-t-0 lg:border-l border-slate-100 bg-slate-50/70 p-4 flex flex-col gap-3 overflow-y-auto custom-scrollbar">
               <MiniMapPreview
                 lng={editData.lng}
                 lat={editData.lat}

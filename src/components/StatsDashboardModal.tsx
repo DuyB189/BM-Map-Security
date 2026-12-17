@@ -24,12 +24,19 @@ import {
 	RotateCcw,
 	FileSpreadsheet,
 	Printer,
+	CornerDownRight,
 } from "lucide-react";
 import { GISData } from "../types";
 import { parseFlexibleLocalDate, formatVnDateTime, getLocalDateStr } from "../utils/dateUtils";
 import { formatDate } from "../utils/date";
 import VietnameseDatePicker from "./VietnameseDatePicker";
 import { authService } from "../utils/authService";
+import {
+	parsePersonCategoryPath,
+	buildPersonCategoryStats,
+	matchesPersonCategoryFilter,
+	PersonCategoryGroupStat,
+} from "../utils/personCategories";
 
 interface StatsDashboardModalProps {
 	show: boolean;
@@ -177,7 +184,7 @@ export default function StatsDashboardModal({
 		const items = data.vuviec.filter((item) => {
 			if (item.loai !== label) return false;
 			const itemDate = getItemDate(item);
-			return isItemInPeriod(itemDate, periodType, selectedYear, periodValue);
+			return isItemInPeriod(itemDate, periodType, selectedYear, periodValue, customRangeBounds);
 		});
 		setListSearch("");
 		setActiveListModal({
@@ -276,13 +283,23 @@ export default function StatsDashboardModal({
 			}
 		} else if (category === "doituong-list") {
 			if (item.loai) {
+				const parsed = parsePersonCategoryPath(item.loai);
 				metaItems.push(
 					<span
-						key="loai"
-						className="text-[9px] font-bold text-red-650 bg-red-50 border border-red-100 px-1.5 py-0.5 rounded">
-						{item.loai}
+						key="loai-root"
+						className="text-[9px] font-bold text-sky-700 bg-sky-50 border border-sky-200 px-1.5 py-0.5 rounded">
+						{parsed.root}
 					</span>,
 				);
+				if (parsed.subPath) {
+					metaItems.push(
+						<span
+							key="loai-sub"
+							className="text-[9px] font-semibold text-slate-700 bg-slate-100 border border-slate-200 px-1.5 py-0.5 rounded inline-flex items-center gap-0.5">
+							↳ {parsed.subPath}
+						</span>,
+					);
+				}
 			}
 			if (item.cccd) {
 				metaItems.push(
@@ -664,7 +681,7 @@ export default function StatsDashboardModal({
 		const periodValue = periodType === "month" ? selectedMonth : selectedQuarter;
 		const wardVuViec = data.vuviec.filter((item) => {
 			const itemDate = getItemDate(item);
-			return isItemInPeriod(itemDate, periodType, selectedYear, periodValue);
+			return isItemInPeriod(itemDate, periodType, selectedYear, periodValue, customRangeBounds);
 		});
 
 		const categoryCounts: Record<string, number> = {};
@@ -696,6 +713,49 @@ export default function StatsDashboardModal({
 	const totalIncidentsInPeriod = useMemo(() => {
 		return vuviecDistribution.reduce((sum, item) => sum + item.value, 0);
 	}, [vuviecDistribution]);
+
+	// Breakdown of Đối tượng by Nhóm đối tượng chính & nhánh con
+	const personCategoryStats = useMemo(() => {
+		const periodValue = periodType === "month" ? selectedMonth : selectedQuarter;
+		const periodItems = data.doituong.filter((item) => {
+			const itemDate = getItemDate(item);
+			return isItemInPeriod(itemDate, periodType, selectedYear, periodValue, customRangeBounds);
+		});
+		const allGroups = buildPersonCategoryStats(data.doituong);
+		const periodGroups = buildPersonCategoryStats(periodItems);
+		return {
+			periodItems,
+			allGroups,
+			periodGroups,
+		};
+	}, [data.doituong, periodType, selectedYear, selectedMonth, selectedQuarter, customRangeBounds]);
+
+	const handleOpenPersonCategoryList = (
+		root: string,
+		exactFullPath?: string,
+		directOnly?: boolean,
+	) => {
+		const sourceList = personCategoryStats.periodItems;
+		const items = sourceList.filter((item) => {
+			const parsed = parsePersonCategoryPath(item.loai);
+			if (directOnly) {
+				return parsed.root === root && !parsed.subPath;
+			}
+			if (exactFullPath) {
+				return matchesPersonCategoryFilter(item.loai, exactFullPath);
+			}
+			return parsed.root === root;
+		});
+		const targetLabel = directOnly
+			? `${root} (Nhóm chính)`
+			: exactFullPath || root;
+		setListSearch("");
+		setActiveListModal({
+			title: `Đối tượng: ${targetLabel} (${getCurrentPeriodLabel()})`,
+			category: "doituong-list",
+			items,
+		});
+	};
 
 	// Distribution donut segments
 	const donutSegments = useMemo(() => {
@@ -1039,6 +1099,66 @@ export default function StatsDashboardModal({
 			"VuViecTrongKy",
 		);
 
+		const periodGroupMap = new Map<string, PersonCategoryGroupStat>(
+			personCategoryStats.periodGroups.map((g) => [g.root, g]),
+		);
+		const personCatRows: Array<Record<string, any>> = [];
+		let personCatIdx = 1;
+		for (const g of personCategoryStats.allGroups) {
+			const pg = periodGroupMap.get(g.root);
+			const pct =
+				data.doituong.length > 0
+					? Math.round((g.total / data.doituong.length) * 100)
+					: 0;
+			personCatRows.push({
+				STT: personCatIdx++,
+				"Nhóm đối tượng chính": g.root,
+				"Nhánh con": "(Tổng nhóm)",
+				"Số lượng (Trong kỳ)": pg?.total ?? 0,
+				"Số lượng (Toàn thời gian)": g.total,
+				"Tỷ trọng toàn thời gian (%)": pct,
+			});
+			const periodBranchMap = new Map(
+				(pg?.branches ?? []).map((b) => [b.subPath, b.count]),
+			);
+			for (const b of g.branches) {
+				const bPct =
+					data.doituong.length > 0
+						? Math.round((b.count / data.doituong.length) * 100)
+						: 0;
+				personCatRows.push({
+					STT: "",
+					"Nhóm đối tượng chính": g.root,
+					"Nhánh con": b.subPath,
+					"Số lượng (Trong kỳ)": periodBranchMap.get(b.subPath) ?? 0,
+					"Số lượng (Toàn thời gian)": b.count,
+					"Tỷ trọng toàn thời gian (%)": bPct,
+				});
+			}
+			if (g.directCount > 0 && g.branches.length > 0) {
+				personCatRows.push({
+					STT: "",
+					"Nhóm đối tượng chính": g.root,
+					"Nhánh con": "Thuộc nhóm chính",
+					"Số lượng (Trong kỳ)": pg?.directCount ?? 0,
+					"Số lượng (Toàn thời gian)": g.directCount,
+					"Tỷ trọng toàn thời gian (%)":
+						data.doituong.length > 0
+							? Math.round((g.directCount / data.doituong.length) * 100)
+							: 0,
+				});
+			}
+		}
+		XLSX.utils.book_append_sheet(
+			wb,
+			XLSX.utils.json_to_sheet(
+				personCatRows.length
+					? personCatRows
+					: [{ "Thông báo": "Chưa có dữ liệu đối tượng" }],
+			),
+			"CoCauDoiTuong",
+		);
+
 		const fileName = `BaoCao_ANTT_${periodLabel.replace(/[\s/]+/g, "_")}_${getLocalDateStr()}.xlsx`;
 		XLSX.writeFile(wb, fileName);
 		authService.logAction({
@@ -1069,6 +1189,49 @@ export default function StatsDashboardModal({
 						)
 						.join("")
 				: `<tr><td colspan="4" style="text-align:center;color:#64748b">Không có vụ việc phát sinh trong kỳ</td></tr>`;
+
+		const periodPersonMap = new Map<string, PersonCategoryGroupStat>(
+			personCategoryStats.periodGroups.map((g) => [g.root, g]),
+		);
+		const personCatHtml =
+			personCategoryStats.allGroups.length > 0
+				? personCategoryStats.allGroups
+						.map((g, i) => {
+							const pg = periodPersonMap.get(g.root);
+							const pct =
+								data.doituong.length > 0
+									? Math.round((g.total / data.doituong.length) * 100)
+									: 0;
+							const periodBranchMap = new Map(
+								(pg?.branches ?? []).map((b) => [b.subPath, b.count]),
+							);
+							const branchRows = g.branches
+								.map((b) => {
+									const bPct =
+										data.doituong.length > 0
+											? Math.round((b.count / data.doituong.length) * 100)
+											: 0;
+									return `
+          <tr>
+            <td></td>
+            <td style="padding-left:24px;color:#475569">↳ ${b.subPath}</td>
+            <td style="text-align:center">${periodBranchMap.get(b.subPath) ?? 0}</td>
+            <td style="text-align:center">${b.count}</td>
+            <td style="text-align:center">${bPct}%</td>
+          </tr>`;
+								})
+								.join("");
+							return `
+          <tr style="background:#f8fafc">
+            <td style="text-align:center;font-weight:bold">${i + 1}</td>
+            <td style="font-weight:bold">${g.root}</td>
+            <td style="text-align:center;font-weight:bold">${pg?.total ?? 0}</td>
+            <td style="text-align:center;font-weight:bold">${g.total}</td>
+            <td style="text-align:center">${pct}%</td>
+          </tr>${branchRows}`;
+						})
+						.join("")
+				: `<tr><td colspan="5" style="text-align:center;color:#64748b">Chưa có dữ liệu đối tượng</td></tr>`;
 
 		const html = `<!DOCTYPE html>
 <html lang="vi">
@@ -1156,6 +1319,22 @@ export default function StatsDashboardModal({
       </tr>
     </thead>
     <tbody>${distHtml}</tbody>
+  </table>
+
+  <h2>IV. Cơ cấu Đối tượng theo Nhóm chính & Nhánh con</h2>
+  <table>
+    <thead>
+      <tr>
+        <th style="width:40px">STT</th>
+        <th>Nhóm đối tượng chính / Nhánh con</th>
+        <th style="width:90px">Trong kỳ</th>
+        <th style="width:110px">Toàn thời gian</th>
+        <th style="width:85px">Tỷ trọng</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${personCatHtml}
+    </tbody>
   </table>
 
   <div class="footer">
@@ -2353,6 +2532,265 @@ export default function StatsDashboardModal({
 								</div>
 							)}
 						</div>
+
+						{/* CHART 4: ĐỐI TƯỢNG THEO NHÓM CHÍNH & NHÁNH CON */}
+						{(() => {
+							const activeGroups = personCategoryStats.periodGroups;
+							const activeTotal = personCategoryStats.periodItems.length;
+							const totalBranches = activeGroups.reduce(
+								(sum, g) => sum + g.branches.length,
+								0,
+							);
+							const palette = [
+								"#0284c7",
+								"#0891b2",
+								"#0d9488",
+								"#2563eb",
+								"#d97706",
+								"#e11d48",
+								"#475569",
+							];
+
+							return (
+								<div className="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm flex flex-col justify-between xl:col-span-2">
+									<div className="flex flex-wrap items-start justify-between gap-3 mb-4 pb-3 border-b border-slate-100">
+										<div className="space-y-0.5">
+											<div className="flex items-center gap-2">
+												<User className="w-4 h-4 text-sky-600 shrink-0" />
+												<h3 className="text-xs font-bold text-slate-800 uppercase tracking-wide">
+													Cơ cấu Đối tượng theo Nhóm chính &amp; Nhánh con ({getCurrentPeriodLabel()})
+												</h3>
+											</div>
+											<p className="text-[11px] text-slate-500 pl-6">
+												Thống kê chi tiết từng nhóm chính và tỷ trọng nhánh con — bấm vào từng dòng để xem hồ sơ
+											</p>
+										</div>
+
+										<div className="flex flex-wrap items-center gap-1.5">
+											<span className="px-2.5 py-1 rounded-lg bg-sky-50 border border-sky-200/70 text-[11px] font-mono font-bold text-sky-700">
+												Tổng: {activeTotal.toLocaleString("vi-VN")} đối tượng
+											</span>
+											<span className="px-2.5 py-1 rounded-lg bg-slate-100 text-[11px] font-semibold text-slate-700">
+												{activeGroups.length} nhóm chính
+											</span>
+											{totalBranches > 0 && (
+												<span className="px-2.5 py-1 rounded-lg bg-slate-100 text-[11px] font-semibold text-slate-600">
+													{totalBranches} nhánh con
+												</span>
+											)}
+										</div>
+									</div>
+
+									{activeGroups.length > 0 ? (
+										<div
+											className={`grid gap-4 ${
+												activeGroups.length === 1
+													? "grid-cols-1"
+													: "grid-cols-1 lg:grid-cols-2"
+											}`}>
+											{activeGroups.map((group, idx) => {
+												const barColor = palette[idx % palette.length];
+												const pctOfTotal =
+													activeTotal > 0
+														? Math.round((group.total / activeTotal) * 100)
+														: 0;
+												const hasSubRows = group.branches.length > 0;
+
+												return (
+													<div
+														key={group.root}
+														className="rounded-xl border border-slate-200/90 bg-white overflow-hidden flex flex-col shadow-2xs hover:border-sky-300 transition-colors">
+														{/* Group Header */}
+														<div
+															onClick={() =>
+																handleOpenPersonCategoryList(group.root)
+															}
+															className="px-4 py-3 bg-slate-50/80 border-b border-slate-100 hover:bg-sky-50/40 transition-colors cursor-pointer space-y-2">
+															<div className="flex items-center justify-between gap-3">
+																<div className="flex items-center gap-2.5 min-w-0">
+																	<span
+																		className="w-6 h-6 rounded-lg text-[11px] font-mono font-bold text-white flex items-center justify-center shrink-0"
+																		style={{
+																			backgroundColor: barColor,
+																		}}>
+																		{String(idx + 1).padStart(2, "0")}
+																	</span>
+																	<div className="min-w-0">
+																		<div
+																			className="text-[13px] font-bold text-slate-800 truncate"
+																			title={group.root}>
+																			{group.root}
+																		</div>
+																		<div className="text-[11px] text-slate-500">
+																			{hasSubRows
+																				? `${group.branches.length} nhánh con`
+																				: "Nhóm đối tượng chính"}
+																		</div>
+																	</div>
+																</div>
+
+																<div className="flex items-center gap-2 shrink-0">
+																	<div className="text-right">
+																		<div className="text-xs font-bold font-mono text-slate-800">
+																			{group.total.toLocaleString("vi-VN")} đối tượng
+																		</div>
+																		<div className="text-[10px] font-semibold text-slate-500">
+																			Chiếm {pctOfTotal}% tổng số
+																		</div>
+																	</div>
+																	<ChevronRight className="w-4 h-4 text-slate-400" />
+																</div>
+															</div>
+
+															<div className="h-1.5 w-full rounded-full bg-slate-200/80 overflow-hidden">
+																<div
+																	className="h-full rounded-full transition-all"
+																	style={{
+																		width: `${Math.max(pctOfTotal, 3)}%`,
+																		backgroundColor: barColor,
+																	}}
+																/>
+															</div>
+														</div>
+
+														{/* Per-branch breakdown rows */}
+														<div className="divide-y divide-slate-100">
+															{hasSubRows ? (
+																<>
+																	{group.directCount > 0 && (() => {
+																		const directPct =
+																			group.total > 0
+																				? Math.round(
+																						(group.directCount / group.total) * 100,
+																					)
+																				: 0;
+																		return (
+																			<button
+																				type="button"
+																				onClick={() =>
+																					handleOpenPersonCategoryList(
+																						group.root,
+																						undefined,
+																						true,
+																					)
+																				}
+																				className="w-full px-4 py-2.5 flex items-center justify-between gap-3 text-left hover:bg-sky-50/40 transition-colors cursor-pointer group">
+																				<div className="flex items-center gap-2 min-w-0 flex-1">
+																					<span className="px-1.5 py-0.5 rounded bg-sky-50 border border-sky-200/70 text-[10px] font-bold text-sky-700 shrink-0">
+																						Nhóm chính
+																					</span>
+																					<span className="text-xs font-semibold text-slate-800 group-hover:text-sky-700 truncate">
+																						{group.root}
+																					</span>
+																				</div>
+
+																				<div className="flex items-center gap-3 shrink-0">
+																					<div className="hidden sm:block w-20 h-1.5 rounded-full bg-slate-100 overflow-hidden">
+																						<div
+																							className="h-full rounded-full"
+																							style={{
+																								width: `${Math.max(directPct, 6)}%`,
+																								backgroundColor: barColor,
+																								opacity: 0.85,
+																							}}
+																						/>
+																					</div>
+																					<span className="text-xs font-mono font-bold text-slate-800 min-w-[72px] text-right">
+																						{group.directCount.toLocaleString("vi-VN")} đối tượng
+																					</span>
+																					<span className="px-1.5 py-0.5 rounded bg-slate-100 text-[10px] font-mono font-bold text-slate-600 min-w-[38px] text-center">
+																						{directPct}%
+																					</span>
+																					<ChevronRight className="w-3.5 h-3.5 text-slate-300 group-hover:text-sky-600" />
+																				</div>
+																			</button>
+																		);
+																	})()}
+
+																	{group.branches.map((b) => {
+																		const branchPct =
+																			group.total > 0
+																				? Math.round(
+																						(b.count / group.total) * 100,
+																					)
+																				: 0;
+																		return (
+																			<button
+																				key={b.fullPath}
+																				type="button"
+																				onClick={() =>
+																					handleOpenPersonCategoryList(
+																						group.root,
+																						b.fullPath,
+																					)
+																				}
+																				className="w-full px-4 py-2.5 flex items-center justify-between gap-3 text-left hover:bg-sky-50/40 transition-colors cursor-pointer group">
+																				<div className="flex items-center gap-2 min-w-0 flex-1">
+																					<CornerDownRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-sky-600 shrink-0" />
+																					<span
+																						className="text-xs font-semibold text-slate-700 group-hover:text-sky-700 truncate"
+																						title={b.fullPath}>
+																						{b.subPath}
+																					</span>
+																				</div>
+
+																				<div className="flex items-center gap-3 shrink-0">
+																					<div className="hidden sm:block w-20 h-1.5 rounded-full bg-slate-100 overflow-hidden">
+																						<div
+																							className="h-full rounded-full"
+																							style={{
+																								width: `${Math.max(branchPct, 6)}%`,
+																								backgroundColor: barColor,
+																								opacity: 0.85,
+																							}}
+																						/>
+																					</div>
+																					<span className="text-xs font-mono font-bold text-slate-800 min-w-[72px] text-right">
+																						{b.count.toLocaleString("vi-VN")} đối tượng
+																					</span>
+																					<span className="px-1.5 py-0.5 rounded bg-slate-100 text-[10px] font-mono font-bold text-slate-600 min-w-[38px] text-center">
+																						{branchPct}%
+																					</span>
+																					<ChevronRight className="w-3.5 h-3.5 text-slate-300 group-hover:text-sky-600" />
+																				</div>
+																			</button>
+																		);
+																	})}
+																</>
+															) : (
+																<button
+																	type="button"
+																	onClick={() =>
+																		handleOpenPersonCategoryList(group.root)
+																	}
+																	className="w-full px-4 py-2.5 flex items-center justify-between gap-3 text-left hover:bg-sky-50/40 transition-colors cursor-pointer group">
+																	<div className="flex items-center gap-2 min-w-0 flex-1">
+																		<span className="px-1.5 py-0.5 rounded bg-sky-50 border border-sky-200/70 text-[10px] font-bold text-sky-700 shrink-0">
+																			Nhóm chính
+																		</span>
+																		<span className="text-xs font-semibold text-slate-700 truncate">
+																			{group.root}
+																		</span>
+																	</div>
+																	<span className="inline-flex items-center gap-1 text-xs font-bold text-sky-600 group-hover:underline shrink-0">
+																		Xem danh sách
+																		<ChevronRight className="w-3.5 h-3.5" />
+																	</span>
+																</button>
+															)}
+														</div>
+													</div>
+												);
+											})}
+										</div>
+									) : (
+										<div className="h-28 flex items-center justify-center text-xs text-slate-400">
+											Không có đối tượng nào trong thời gian này
+										</div>
+									)}
+								</div>
+							);
+						})()}
 					</div>
 				</div>
 			</motion.div>

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import {
@@ -20,7 +20,14 @@ import {
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { GIS_DATA as INITIAL_DATA } from "./constants";
-import { GISData } from "./types";
+import { GISData, PersonCategoryNode } from "./types";
+import { PersonCategoryProvider } from "./contexts/PersonCategoryContext";
+import {
+	DEFAULT_PERSON_CATEGORIES,
+	loadFallbackCategories,
+	parsePersonCategoryPath,
+	saveFallbackCategories,
+} from "./utils/personCategories";
 import { getSvgPath } from "./utils/icons";
 import {
 	buildMarkerPopupHtml,
@@ -232,6 +239,42 @@ const pointInRing = (pt: [number, number], ring: number[][]): boolean => {
 	return inside;
 };
 
+const pointToSegmentDistSq = (
+	px: number,
+	py: number,
+	ax: number,
+	ay: number,
+	bx: number,
+	by: number,
+): number => {
+	let x = ax;
+	let y = ay;
+	let dx = bx - x;
+	let dy = by - y;
+	if (dx !== 0 || dy !== 0) {
+		const t = ((px - x) * dx + (py - y) * dy) / (dx * dx + dy * dy);
+		if (t > 1) {
+			x = bx;
+			y = by;
+		} else if (t > 0) {
+			x += dx * t;
+			y += dy * t;
+		}
+	}
+	dx = px - x;
+	dy = py - y;
+	return dx * dx + dy * dy;
+};
+
+const signedDistToRing = (px: number, py: number, ring: number[][]): number => {
+	let minDistSq = Infinity;
+	for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+		const dSq = pointToSegmentDistSq(px, py, ring[i][0], ring[i][1], ring[j][0], ring[j][1]);
+		if (dSq < minDistSq) minDistSq = dSq;
+	}
+	return (pointInRing([px, py], ring) ? 1 : -1) * Math.sqrt(minDistSq);
+};
+
 const getPolygonLabelPoint = (ring: number[][]): [number, number] => {
 	if (!ring || ring.length === 0) return [106.136138, 11.3814401];
 	let area = 0;
@@ -254,35 +297,51 @@ const getPolygonLabelPoint = (ring: number[][]): [number, number] => {
 		cy += (y0 + y1) * cross;
 	}
 	area *= 0.5;
+
+	const width = maxX - minX;
+	const height = maxY - minY;
+	const cellSize = Math.min(width, height);
+	if (cellSize <= 0) return [minX, minY];
+	const precision = Math.max(cellSize * 0.01, 1e-5);
+
+	const makeCell = (x: number, y: number, h: number) => {
+		const d = signedDistToRing(x, y, ring);
+		return { x, y, h, d, max: d + h * Math.SQRT2 };
+	};
+
+	let bestCell = makeCell(minX + width / 2, minY + height / 2, 0);
 	if (Math.abs(area) > 1e-12) {
-		const candidate: [number, number] = [cx / (6 * area), cy / (6 * area)];
-		if (pointInRing(candidate, ring)) return candidate;
+		const centroidCell = makeCell(cx / (6 * area), cy / (6 * area), 0);
+		if (centroidCell.d > bestCell.d) bestCell = centroidCell;
 	}
 
-	// Fallback: scanline midpoint of longest interior segment for concave polygons
-	let bestPt: [number, number] = [(minX + maxX) / 2, (minY + maxY) / 2];
-	let bestSpan = -1;
-	const steps = 16;
-	for (let s = 1; s < steps; s++) {
-		const y = minY + ((maxY - minY) * s) / steps;
-		const xs: number[] = [];
-		for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-			const [x1, y1] = ring[i];
-			const [x2, y2] = ring[j];
-			if ((y1 <= y && y2 > y) || (y2 <= y && y1 > y)) {
-				xs.push(x1 + ((y - y1) * (x2 - x1)) / (y2 - y1));
-			}
-		}
-		xs.sort((a, b) => a - b);
-		for (let k = 0; k + 1 < xs.length; k += 2) {
-			const span = xs[k + 1] - xs[k];
-			if (span > bestSpan) {
-				bestSpan = span;
-				bestPt = [(xs[k] + xs[k + 1]) / 2, y];
-			}
+	const queue: Array<{ x: number; y: number; h: number; d: number; max: number }> = [];
+	const h0 = cellSize / 2;
+	for (let x = minX; x < maxX; x += cellSize) {
+		for (let y = minY; y < maxY; y += cellSize) {
+			queue.push(makeCell(x + h0, y + h0, h0));
 		}
 	}
-	return bestPt;
+
+	let iterations = 0;
+	while (queue.length > 0 && iterations < 500) {
+		iterations++;
+		let bestIdx = 0;
+		for (let i = 1; i < queue.length; i++) {
+			if (queue[i].max > queue[bestIdx].max) bestIdx = i;
+		}
+		const cell = queue.splice(bestIdx, 1)[0];
+		if (cell.d > bestCell.d) bestCell = cell;
+		if (cell.max - bestCell.d <= precision) continue;
+
+		const h = cell.h / 2;
+		queue.push(makeCell(cell.x - h, cell.y - h, h));
+		queue.push(makeCell(cell.x + h, cell.y - h, h));
+		queue.push(makeCell(cell.x - h, cell.y + h, h));
+		queue.push(makeCell(cell.x + h, cell.y + h, h));
+	}
+
+	return [bestCell.x, bestCell.y];
 };
 
 const BINH_MINH_KHUPHO_GEOJSON = {
@@ -559,6 +618,12 @@ export default function App() {
 							delete (savedData as any).tuantra;
 							needsSave = true;
 						}
+						if (
+							!Array.isArray(savedData.doituong_categories) ||
+							savedData.doituong_categories.length === 0
+						) {
+							savedData.doituong_categories = loadFallbackCategories();
+						}
 						setData(savedData);
 						if (needsSave) {
 							console.log(
@@ -606,6 +671,11 @@ export default function App() {
 			cskd: [...(updatedData.cskd || [])],
 			diemnong: [...(updatedData.diemnong || [])],
 			tuyenduong: [...(updatedData.tuyenduong || [])],
+			doituong_categories:
+				Array.isArray(updatedData.doituong_categories) &&
+				updatedData.doituong_categories.length > 0
+					? [...updatedData.doituong_categories]
+					: [...(data.doituong_categories || DEFAULT_PERSON_CATEGORIES)],
 		};
 		setData(freshData);
 		// @ts-ignore
@@ -616,6 +686,26 @@ export default function App() {
 				.catch((err: any) => console.error("Failed to save offline database:", err));
 		}
 	};
+
+	const handleUpdatePersonCategories = useCallback((nextCategories: PersonCategoryNode[]) => {
+		saveFallbackCategories(nextCategories);
+		setData((prev) => {
+			const updated: GISData = {
+				...prev,
+				doituong_categories: [...nextCategories],
+			};
+			// @ts-ignore
+			if (window.ipcRenderer) {
+				// @ts-ignore
+				window.ipcRenderer
+					.invoke("db:save-data", updated)
+					.catch((err: any) =>
+						console.error("Failed to save person categories:", err),
+					);
+			}
+			return updated;
+		});
+	}, []);
 
 	const handleResetDatabase = async () => {
 		const confirmed = await appConfirm(
@@ -687,11 +777,13 @@ export default function App() {
 	const [hiddenLayers, setHiddenLayers] = useState<string[]>(() =>
 		loadHiddenSidebarLayers(activeUsername),
 	);
+	const [visiblePersonCategories, setVisiblePersonCategories] = useState<string[] | null>(null);
 
 	useEffect(() => {
 		const saved = loadHiddenSidebarLayers(activeUsername);
 		setHiddenSidebarLayers(saved);
 		setHiddenLayers(saved);
+		setVisiblePersonCategories(null);
 	}, [activeUsername]);
 
 	useEffect(() => {
@@ -2303,7 +2395,7 @@ export default function App() {
 				});
 			}
 		}
-	}, [scopedData, hiddenLayers, isMapReady]);
+	}, [scopedData, hiddenLayers, visiblePersonCategories, isMapReady]);
 
 	const refreshMarkers = () => {
 		const nextRecordsMap = new Map<string, MarkerRecord>();
@@ -2368,7 +2460,16 @@ export default function App() {
 		}
 
 		if (!hiddenLayers.includes("doituong-list") && canAccessCategory("doituong-list")) {
+			const visibleCatSet = visiblePersonCategories
+				? new Set(visiblePersonCategories)
+				: null;
 			scopedData.doituong.forEach((item) => {
+				if (
+					visibleCatSet !== null &&
+					!visibleCatSet.has(parsePersonCategoryPath(item.loai).full)
+				) {
+					return;
+				}
 				collected.push({
 					lngLat: [item.lng, item.lat],
 					iconId: "pin-doituong",
@@ -3554,6 +3655,20 @@ export default function App() {
 	};
 
 	const handleItemClick = (item: any) => {
+		if (item.category === "doituong-list") {
+			const itemPath = parsePersonCategoryPath(item.loai).full;
+			if (hiddenLayers.includes("doituong-list")) {
+				setHiddenLayers((prev) => prev.filter((l) => l !== "doituong-list"));
+			}
+			if (
+				visiblePersonCategories !== null &&
+				!visiblePersonCategories.includes(itemPath)
+			) {
+				setVisiblePersonCategories((prev) =>
+					prev ? Array.from(new Set([...prev, itemPath])) : prev,
+				);
+			}
+		}
 		const itemId = item.id || item.label;
 		const found = markerRecordsListRef.current.find(
 			(m) => m.id === itemId && m.category === item.category,
@@ -3766,6 +3881,13 @@ export default function App() {
 				activeUserRole={activeUserRole}
 			/>
 
+			<PersonCategoryProvider
+				categories={
+					data.doituong_categories && data.doituong_categories.length > 0
+						? data.doituong_categories
+						: DEFAULT_PERSON_CATEGORIES
+				}
+				setCategories={handleUpdatePersonCategories}>
 			<Sidebar
 				isMenuOpen={isMenuOpen}
 				searchQuery={searchQuery}
@@ -3773,6 +3895,8 @@ export default function App() {
 				data={scopedData}
 				hiddenLayers={hiddenLayers}
 				setHiddenLayers={setHiddenLayers}
+				visiblePersonCategories={visiblePersonCategories}
+				setVisiblePersonCategories={setVisiblePersonCategories}
 				hiddenSidebarLayers={hiddenSidebarLayers}
 				onToggleSidebarLayer={handleToggleSidebarLayer}
 				onSetAllSidebarLayers={handleSetAllSidebarLayers}
@@ -3817,7 +3941,15 @@ export default function App() {
 				show={showBackupRestoreModal}
 				onClose={() => setShowBackupRestoreModal(false)}
 				onDataRestored={(restoredData) => {
-					setData(restoredData);
+					const normalizedRestored: GISData = {
+						...restoredData,
+						doituong_categories:
+							Array.isArray(restoredData?.doituong_categories) &&
+							restoredData.doituong_categories.length > 0
+								? restoredData.doituong_categories
+								: DEFAULT_PERSON_CATEGORIES,
+					};
+					setData(normalizedRestored);
 					setSelectedDetails(null);
 				}}
 			/>
@@ -3890,11 +4022,21 @@ export default function App() {
 					if (wasHidden) {
 						setHiddenLayers((prev) => prev.filter((l) => l !== category));
 					}
+					let wasCategoryFiltered = false;
+					if (category === "doituong-list" && visiblePersonCategories !== null) {
+						const parsedPath = parsePersonCategoryPath(item.loai).full;
+						if (!visiblePersonCategories.includes(parsedPath)) {
+							wasCategoryFiltered = true;
+							setVisiblePersonCategories((prev) =>
+								prev ? Array.from(new Set([...prev, parsedPath])) : prev,
+							);
+						}
+					}
 					setTimeout(
 						() => {
 							handleViewDetails(lookupId, category);
 						},
-						wasHidden ? 350 : 80,
+						wasHidden || wasCategoryFiltered ? 350 : 80,
 					);
 				}}
 				onOpenAddForCategory={(category) => {
@@ -3953,12 +4095,22 @@ export default function App() {
 						if (isHidden) {
 							setHiddenLayers((prev) => prev.filter((l) => l !== item.category));
 						}
+						let isCategoryFiltered = false;
+						if (item.category === "doituong-list" && visiblePersonCategories !== null) {
+							const parsedPath = parsePersonCategoryPath(item.loai).full;
+							if (!visiblePersonCategories.includes(parsedPath)) {
+								isCategoryFiltered = true;
+								setVisiblePersonCategories((prev) =>
+									prev ? Array.from(new Set([...prev, parsedPath])) : prev,
+								);
+							}
+						}
 
 						setTimeout(
 							() => {
 								handleViewDetails(lookupId, item.category);
 							},
-							isHidden ? 350 : 80,
+							isHidden || isCategoryFiltered ? 350 : 80,
 						);
 					}}
 				/>
@@ -4016,6 +4168,7 @@ export default function App() {
 				onPickLocationOnMap={handleStartPickingLocation}
 			/>
 			</MapTilesProvider>
+			</PersonCategoryProvider>
 
 			<ImportExcelModal
 				showImport={showImportModal}

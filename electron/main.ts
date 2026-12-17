@@ -155,6 +155,7 @@ const GIS_COLLECTION_KEYS = [
 	"cskd",
 	"diemnong",
 	"tuyenduong",
+	"doituong_categories",
 ] as const;
 
 const PORTABLE_BACKUP_MAGIC = "BM-ANTT-ENCRYPTED-BACKUP-V1";
@@ -2307,6 +2308,11 @@ const mergeGisDatasets = (currentData: any, incomingData: any): any => {
 		currentData?.tuyenduong,
 		incomingData?.tuyenduong,
 		(x) => `${x.ten || ""}|${x.type || ""}`,
+	);
+	merged.doituong_categories = mergeByKey(
+		currentData?.doituong_categories,
+		incomingData?.doituong_categories,
+		(x) => `${x.parentId || "root"}|${String(x.name || "").trim().toLowerCase()}`,
 	);
 
 	return merged;

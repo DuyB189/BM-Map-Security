@@ -5,6 +5,7 @@ import {
 	EyeOff,
 	Table2,
 	ChevronRight,
+	ChevronDown,
 	X,
 	LocateFixed,
 	Layers,
@@ -16,6 +17,8 @@ import { motion } from "motion/react";
 import { GISData } from "../types";
 import { getIcon } from "../utils/icons";
 import { authService } from "../utils/authService";
+import { parsePersonCategoryPath } from "../utils/personCategories";
+import PersonCategoryLayerTree from "./menus/DoiTuong/PersonCategoryLayerTree";
 
 interface SidebarProps {
 	isMenuOpen: boolean;
@@ -24,6 +27,8 @@ interface SidebarProps {
 	data: GISData;
 	hiddenLayers: string[];
 	setHiddenLayers: React.Dispatch<React.SetStateAction<string[]>>;
+	visiblePersonCategories: string[] | null;
+	setVisiblePersonCategories: React.Dispatch<React.SetStateAction<string[] | null>>;
 	hiddenSidebarLayers: string[];
 	onToggleSidebarLayer: (target: string, title: string) => void;
 	onSetAllSidebarLayers: (hideAll: boolean) => void;
@@ -95,6 +100,8 @@ export default function Sidebar({
 	data,
 	hiddenLayers,
 	setHiddenLayers,
+	visiblePersonCategories,
+	setVisiblePersonCategories,
 	hiddenSidebarLayers,
 	onToggleSidebarLayer,
 	onSetAllSidebarLayers,
@@ -106,6 +113,7 @@ export default function Sidebar({
 	const [searchGroup, setSearchGroup] = useState<string>("");
 	const [localSearch, setLocalSearch] = useState<string>(searchQuery);
 	const [isConfigOpen, setIsConfigOpen] = useState(false);
+	const [isPersonTreeOpen, setIsPersonTreeOpen] = useState(false);
 
 	useEffect(() => {
 		setLocalSearch(searchQuery);
@@ -167,10 +175,21 @@ export default function Sidebar({
 		};
 	}, [searchQuery, searchGroup, data, getFilteredData]);
 
+	const visiblePersonCount = useMemo(() => {
+		if (visiblePersonCategories === null || hiddenLayers.includes("doituong-list")) {
+			return data.doituong.length;
+		}
+		const activeSet = new Set(visiblePersonCategories);
+		return data.doituong.filter((item) =>
+			activeSet.has(parsePersonCategoryPath(item.loai).full),
+		).length;
+	}, [data.doituong, visiblePersonCategories, hiddenLayers]);
+
 	const handleToggleAllLayers = () => {
 		if (visibleTargets.length === 0) return;
 		if (allHidden) {
 			setHiddenLayers((prev) => prev.filter((id) => !visibleTargets.includes(id)));
+			setVisiblePersonCategories(null);
 			authService.logAction({
 				eventType: "SYSTEM_ACTION",
 				status: "info",
@@ -178,6 +197,7 @@ export default function Sidebar({
 			});
 		} else {
 			setHiddenLayers((prev) => Array.from(new Set([...prev, ...visibleTargets])));
+			setVisiblePersonCategories(null);
 			authService.logAction({
 				eventType: "SYSTEM_ACTION",
 				status: "info",
@@ -486,79 +506,152 @@ export default function Sidebar({
 							const count = getFilteredData(menu.target).length;
 							const isHidden = hiddenLayers.includes(menu.target);
 							const st = LAYER_STYLES[menu.target] || LAYER_STYLES["coquan-list"];
+							const isPersonLayer = menu.target === "doituong-list";
+							const isPersonFiltered =
+								isPersonLayer && !isHidden && visiblePersonCategories !== null;
 
 							return (
 								<div
 									key={menu.id}
-									onClick={() => onOpenCatalog(menu.id)}
-									className={`group flex items-center justify-between gap-1.5 xl:gap-2 p-2 xl:p-2.5 rounded-xl border transition-all cursor-pointer ${
+									className={`rounded-xl border transition-all overflow-hidden ${
 										isHidden
 											? "bg-slate-50 border-slate-200/70 opacity-75 hover:opacity-100"
-											: "bg-white hover:bg-sky-50/40 border-slate-200 hover:border-sky-300 shadow-2xs"
-									}`}
-									title={`Bấm để mở bảng danh sách ${menu.title}`}>
-									<div className="flex items-center gap-2 xl:gap-3 min-w-0 flex-1">
-										<div
-											className={`w-8 h-8 xl:w-10 xl:h-10 rounded-lg xl:rounded-xl flex items-center justify-center shrink-0 transition-colors ${st.iconBg} ${st.iconText}`}>
-											{getIcon(menu.icon)}
-										</div>
-										<div className="min-w-0 flex-1">
-											<div className="flex items-center gap-1">
-												<span className="text-xs xl:text-[13px] font-bold text-slate-800 group-hover:text-sky-700 truncate">
-													{menu.title}
-												</span>
-												<ChevronRight className="w-3.5 h-3.5 text-slate-300 group-hover:text-sky-600 shrink-0" />
+											: "bg-white border-slate-200 hover:border-sky-300 shadow-2xs"
+									}`}>
+									<div
+										onClick={() => onOpenCatalog(menu.id)}
+										className="group flex items-center justify-between gap-1.5 xl:gap-2 p-2 xl:p-2.5 hover:bg-sky-50/40 transition-colors cursor-pointer"
+										title={`Bấm để mở bảng danh sách ${menu.title}`}>
+										<div className="flex items-center gap-2 xl:gap-3 min-w-0 flex-1">
+											<div
+												className={`w-8 h-8 xl:w-10 xl:h-10 rounded-lg xl:rounded-xl flex items-center justify-center shrink-0 transition-colors ${st.iconBg} ${st.iconText}`}>
+												{getIcon(menu.icon)}
 											</div>
-											<div className="compact-hide-sub text-[10px] xl:text-[11px] font-medium text-slate-500 truncate">
-												{isHidden
-													? "Đang ẩn ghim trên bản đồ"
-													: "Bấm để xem danh sách"}
+											<div className="min-w-0 flex-1">
+												<div className="flex items-center gap-1">
+													<span className="text-xs xl:text-[13px] font-bold text-slate-800 group-hover:text-sky-700 truncate">
+														{menu.title}
+													</span>
+													<ChevronRight className="w-3.5 h-3.5 text-slate-300 group-hover:text-sky-600 shrink-0" />
+												</div>
+												<div
+													className={`compact-hide-sub text-[10px] xl:text-[11px] truncate ${
+														isPersonFiltered
+															? "text-cyan-700 font-semibold"
+															: "text-slate-500 font-medium"
+													}`}>
+													{isHidden
+														? "Đang ẩn ghim trên bản đồ"
+														: isPersonFiltered
+															? `Đang hiện ${visiblePersonCount.toLocaleString("vi-VN")}/${count.toLocaleString("vi-VN")} theo nhóm`
+															: "Bấm để xem danh sách"}
+												</div>
 											</div>
 										</div>
-									</div>
 
-									<div className="flex items-center gap-1 xl:gap-1.5 shrink-0">
-										<span
-											className={`min-w-[26px] xl:min-w-[32px] text-center px-1.5 xl:px-2 py-0.5 rounded-lg text-[11px] xl:text-xs font-extrabold font-mono border ${st.badgeBg} ${st.badgeText}`}>
-											{count.toLocaleString("vi-VN")}
-										</span>
+										<div className="flex items-center gap-1 xl:gap-1.5 shrink-0">
+											<span
+												className={`min-w-[26px] xl:min-w-[32px] text-center px-1.5 xl:px-2 py-0.5 rounded-lg text-[11px] xl:text-xs font-extrabold font-mono border ${st.badgeBg} ${st.badgeText}`}>
+												{isPersonFiltered
+													? `${visiblePersonCount.toLocaleString("vi-VN")}/${count.toLocaleString("vi-VN")}`
+													: count.toLocaleString("vi-VN")}
+											</span>
 
-										<button
-											type="button"
-											onClick={(e) => {
-												e.stopPropagation();
-												authService.logAction({
-													eventType: "SYSTEM_ACTION",
-													status: "info",
-													category: menu.target,
-													targetName: menu.title,
-													message: isHidden
-														? `Bật hiển thị lớp dữ liệu "${menu.title}" trên bản đồ`
-														: `Tạm ẩn lớp dữ liệu "${menu.title}" khỏi bản đồ`,
-												});
-												setHiddenLayers((prev) =>
+											<button
+												type="button"
+												onClick={(e) => {
+													e.stopPropagation();
+													if (isPersonLayer) {
+														setVisiblePersonCategories(null);
+													}
+													authService.logAction({
+														eventType: "SYSTEM_ACTION",
+														status: "info",
+														category: menu.target,
+														targetName: menu.title,
+														message: isHidden
+															? `Bật hiển thị lớp dữ liệu "${menu.title}" trên bản đồ`
+															: `Tạm ẩn lớp dữ liệu "${menu.title}" khỏi bản đồ`,
+													});
+													setHiddenLayers((prev) =>
+														isHidden
+															? prev.filter((id) => id !== menu.target)
+															: [...prev, menu.target],
+													);
+												}}
+												className={`p-1.5 xl:p-2 rounded-lg xl:rounded-xl border transition-colors cursor-pointer ${
 													isHidden
-														? prev.filter((id) => id !== menu.target)
-														: [...prev, menu.target],
-												);
-											}}
-											className={`p-1.5 xl:p-2 rounded-lg xl:rounded-xl border transition-colors cursor-pointer ${
-												isHidden
-													? "bg-white border-slate-200 text-slate-400 hover:text-slate-700"
-													: "bg-sky-50 border-sky-200/80 text-sky-600 hover:bg-sky-100"
-											}`}
-											title={
-												isHidden
-													? `Hiện lớp ${menu.title} lên bản đồ`
-													: `Ẩn lớp ${menu.title} khỏi bản đồ`
-											}>
-											{isHidden ? (
-												<EyeOff className="w-3.5 h-3.5 xl:w-4 xl:h-4" />
-											) : (
-												<Eye className="w-3.5 h-3.5 xl:w-4 xl:h-4" />
-											)}
-										</button>
+														? "bg-white border-slate-200 text-slate-400 hover:text-slate-700"
+														: "bg-sky-50 border-sky-200/80 text-sky-600 hover:bg-sky-100"
+												}`}
+												title={
+													isHidden
+														? `Hiện lớp ${menu.title} lên bản đồ`
+														: `Ẩn lớp ${menu.title} khỏi bản đồ`
+												}>
+												{isHidden ? (
+													<EyeOff className="w-3.5 h-3.5 xl:w-4 xl:h-4" />
+												) : (
+													<Eye className="w-3.5 h-3.5 xl:w-4 xl:h-4" />
+												)}
+											</button>
+										</div>
 									</div>
+
+									{isPersonLayer && (
+										<>
+											<button
+												type="button"
+												onClick={(e) => {
+													e.stopPropagation();
+													setIsPersonTreeOpen((v) => !v);
+												}}
+												className="w-full border-t border-slate-100 px-2.5 xl:px-3 py-1.5 flex items-center justify-between gap-2 text-[11px] xl:text-xs font-semibold text-slate-600 hover:text-sky-700 hover:bg-slate-50/80 transition-colors cursor-pointer">
+												<span className="flex items-center gap-1.5 min-w-0 truncate">
+													<ChevronDown
+														className={`w-3.5 h-3.5 shrink-0 transition-transform ${
+															isPersonTreeOpen ? "" : "-rotate-90"
+														}`}
+													/>
+													<span className="truncate">
+														{isPersonFiltered
+															? "Đang lọc theo nhóm đối tượng"
+															: "Chọn nhóm đối tượng hiển thị"}
+													</span>
+												</span>
+												<span className="text-[10px] font-bold text-sky-600 shrink-0">
+													{isPersonTreeOpen ? "Thu gọn" : "Mở rộng"}
+												</span>
+											</button>
+
+											{isPersonTreeOpen && (
+												<PersonCategoryLayerTree
+													items={data.doituong}
+													isLayerHidden={isHidden}
+													visibleCategories={visiblePersonCategories}
+													onChangeVisibility={(nextVisible, nextLayerHidden) => {
+														setVisiblePersonCategories(nextVisible);
+														setHiddenLayers((prev) =>
+															nextLayerHidden
+																? Array.from(new Set([...prev, "doituong-list"]))
+																: prev.filter((id) => id !== "doituong-list"),
+														);
+														authService.logAction({
+															eventType: "SYSTEM_ACTION",
+															status: "info",
+															category: "doituong-list",
+															targetName: menu.title,
+															message: nextLayerHidden
+																? "Ẩn tất cả nhóm đối tượng trên bản đồ"
+																: nextVisible === null
+																	? "Bật hiển thị tất cả nhóm đối tượng trên bản đồ"
+																	: `Lọc hiển thị ${nextVisible.length} nhóm đối tượng trên bản đồ`,
+														});
+													}}
+												/>
+											)}
+										</>
+									)}
 								</div>
 							);
 						}))}

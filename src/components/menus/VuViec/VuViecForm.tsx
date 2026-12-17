@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import PersonCategoryPicker from '../DoiTuong/PersonCategoryPicker';
 import { Search, Plus, Trash2, UserPlus, AlertCircle } from 'lucide-react';
 import { getLocalDateTimeStr } from '../../../utils/dateUtils';
 import VietnameseDatePicker from '../../VietnameseDatePicker';
@@ -92,7 +93,7 @@ export default function VuViecForm({ formData, setFormData, doituongList, onAddN
   };
 
   return (
-    <div className="space-y-4 md:col-span-2 xl:col-span-3 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+    <div className="md:col-span-2 xl:col-span-3 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
       
       <div className="space-y-1.5">
         <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest pl-1">Thời gian xảy ra</label>
@@ -247,21 +248,13 @@ export default function VuViecForm({ formData, setFormData, doituongList, onAddN
                 />
               </div>
 
-              <div className="space-y-1">
+              <div className="space-y-1 md:col-span-2">
                 <label className="text-[9px] font-bold text-slate-400 uppercase tracking-wider pl-1">Loại đối tượng</label>
-                <select 
-                  className="w-full bg-white border border-slate-200 rounded-lg p-2 text-xs text-slate-700 outline-none"
+                <PersonCategoryPicker
+                  compact
                   value={newLoai}
-                  onChange={(e) => setNewLoai(e.target.value)}
-                >
-                  <option value="Trộm cắp tài sản">Trộm cắp tài sản</option>
-                  <option value="Tội phạm ma túy">Tội phạm ma túy</option>
-                  <option value="Cướp giật tài sản">Cướp giật tài sản</option>
-                  <option value="Gây rối trật tự công cộng">Gây rối trật tự công cộng</option>
-                  <option value="Cố ý gây thương tích">Cố ý gây thương tích</option>
-                  <option value="Đối tượng nghi vấn">Đối tượng nghi vấn</option>
-                  <option value="Khác">Khác / Chưa phân loại</option>
-                </select>
+                  onChange={setNewLoai}
+                />
               </div>
 
               <div className="space-y-1 md:col-span-2 xl:col-span-3">

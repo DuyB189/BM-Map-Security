@@ -1,4 +1,5 @@
 import { GISData } from "./types";
+import { DEFAULT_PERSON_CATEGORIES } from "./utils/personCategories";
 
 export const GIS_DATA: GISData = {
   menu: [
@@ -30,5 +31,6 @@ export const GIS_DATA: GISData = {
   coquan: [],
   cskd: [],
   diemnong: [],
-  tuyenduong: []
+  tuyenduong: [],
+  doituong_categories: DEFAULT_PERSON_CATEGORIES
 };

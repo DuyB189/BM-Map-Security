@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import PersonCategoryPicker from '../DoiTuong/PersonCategoryPicker';
 import { X, Check, Search, Plus, UserPlus, AlertCircle } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { getLocalDateTimeStr } from '../../../utils/dateUtils';
@@ -119,12 +120,12 @@ export default function EditIncidentModal({
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 bg-slate-900/55 z-[2000] flex items-center justify-center p-6">
+      <div className="fixed inset-0 bg-slate-900/55 z-[2000] flex items-center justify-center p-3 sm:p-4">
         <motion.div
           initial={{ scale: 0.9, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
           exit={{ scale: 0.9, opacity: 0 }}
-          className="bg-white rounded-3xl w-[95vw] max-w-6xl shadow-2xl overflow-hidden max-h-[92vh] flex flex-col"
+          className="bg-white rounded-3xl w-[96vw] max-w-[1560px] shadow-2xl overflow-hidden max-h-[92vh] flex flex-col"
         >
           <div className="p-6 border-b border-slate-100 flex items-center justify-between bg-slate-50">
             <div>
@@ -316,21 +317,13 @@ export default function EditIncidentModal({
                         />
                       </div>
 
-                      <div className="space-y-1">
+                      <div className="space-y-1 md:col-span-2">
                         <label className="text-[9px] font-bold text-slate-400 uppercase tracking-wider pl-1">Loại đối tượng</label>
-                        <select
-                          className="w-full bg-white border border-slate-200 rounded-lg p-2 text-xs text-slate-700 outline-none"
+                        <PersonCategoryPicker
+                          compact
                           value={newLoai}
-                          onChange={(e) => setNewLoai(e.target.value)}
-                        >
-                          <option value="Trộm cắp tài sản">Trộm cắp tài sản</option>
-                          <option value="Tội phạm ma túy">Tội phạm ma túy</option>
-                          <option value="Cướp giật tài sản">Cướp giật tài sản</option>
-                          <option value="Gây rối trật tự công cộng">Gây rối trật tự công cộng</option>
-                          <option value="Cố ý gây thương tích">Cố ý gây thương tích</option>
-                          <option value="Đối tượng nghi vấn">Đối tượng nghi vấn</option>
-                          <option value="Khác">Khác / Chưa phân loại</option>
-                        </select>
+                          onChange={setNewLoai}
+                        />
                       </div>
 
                       <div className="space-y-1 md:col-span-2 xl:col-span-3">
@@ -370,7 +363,7 @@ export default function EditIncidentModal({
             </div>
 
             {/* Coordinate Edit & MiniMap Column */}
-            <div className="w-full lg:w-[340px] xl:w-[380px] shrink-0 border-t lg:border-t-0 lg:border-l border-slate-100 bg-slate-50/70 p-4 flex flex-col gap-3 overflow-y-auto custom-scrollbar">
+            <div className="w-full lg:w-[300px] xl:w-[320px] 2xl:w-[350px] shrink-0 border-t lg:border-t-0 lg:border-l border-slate-100 bg-slate-50/70 p-4 flex flex-col gap-3 overflow-y-auto custom-scrollbar">
               <MiniMapPreview
                 lng={editData.lng}
                 lat={editData.lat}

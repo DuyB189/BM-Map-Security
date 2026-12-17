@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import PersonCategoryPicker from "./PersonCategoryPicker";
 import { X, Check, User, Camera, Tag, History, Plus, Trash2 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import {
@@ -89,12 +90,12 @@ export default function EditDoiTuongModal({
 
 	return (
 		<AnimatePresence>
-			<div className="fixed inset-0 bg-slate-900/55 z-[2000] flex items-center justify-center p-6">
+			<div className="fixed inset-0 bg-slate-900/55 z-[2000] flex items-center justify-center p-3 sm:p-4">
 				<motion.div
 					initial={{ scale: 0.9, opacity: 0 }}
 					animate={{ scale: 1, opacity: 1 }}
 					exit={{ scale: 0.9, opacity: 0 }}
-					className="bg-white rounded-3xl w-[95vw] max-w-6xl shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
+					className="bg-white rounded-3xl w-[96vw] max-w-[1560px] shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
 					{/* Header */}
 					<div className="p-6 border-b border-slate-100 flex items-center justify-between bg-slate-50">
 						<div className="flex items-center gap-3">
@@ -194,27 +195,6 @@ export default function EditDoiTuongModal({
 
 							<div className="space-y-1.5">
 								<label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest pl-1">
-									Nhóm đối tượng chính
-								</label>
-								<select
-									className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm text-slate-700 outline-none focus:ring-2 focus:ring-cyan-500/20 focus:border-cyan-500 transition-all"
-									value={editData.loai || ""}
-									onChange={(e) => setEditData({ ...editData, loai: e.target.value })}>
-									<option value="">-- Chọn phân loại chính --</option>
-									<option value="Tội phạm ma túy">Tội phạm ma túy</option>
-									<option value="Trộm cắp tài sản">Trộm cắp tài sản</option>
-									<option value="Cờ bạc">Cờ bạc</option>
-									<option value="Hình sự">Hình sự</option>
-									<option value="Cướp giật tài sản">Cướp giật tài sản</option>
-									<option value="Gây rối trật tự công cộng">Gây rối trật tự công cộng</option>
-									<option value="Cố ý gây thương tích">Cố ý gây thương tích</option>
-									<option value="Đối tượng nghi vấn">Đối tượng nghi vấn</option>
-									<option value="Khác">Khác / Chưa phân loại</option>
-								</select>
-							</div>
-
-							<div className="space-y-1.5">
-								<label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest pl-1">
 									Số điện thoại liên hệ
 								</label>
 								<input
@@ -223,6 +203,16 @@ export default function EditDoiTuongModal({
 									className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm text-slate-700 outline-none focus:ring-2 focus:ring-cyan-500/20 focus:border-cyan-500 transition-all"
 									value={editData.sdt || ""}
 									onChange={(e) => setEditData({ ...editData, sdt: e.target.value })}
+								/>
+							</div>
+
+							<div className="space-y-1.5 md:col-span-2">
+								<label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest pl-1">
+									Nhóm đối tượng chính
+								</label>
+								<PersonCategoryPicker
+									value={editData.loai || ""}
+									onChange={(val) => setEditData({ ...editData, loai: val })}
 								/>
 							</div>
 						</div>
@@ -366,7 +356,7 @@ export default function EditDoiTuongModal({
 						</div>
 
 						{/* Coordinate Edit & MiniMap Column */}
-						<div className="w-full lg:w-[340px] xl:w-[380px] shrink-0 border-t lg:border-t-0 lg:border-l border-slate-100 bg-slate-50/70 p-4 flex flex-col gap-3 overflow-y-auto custom-scrollbar">
+						<div className="w-full lg:w-[300px] xl:w-[320px] 2xl:w-[350px] shrink-0 border-t lg:border-t-0 lg:border-l border-slate-100 bg-slate-50/70 p-4 flex flex-col gap-3 overflow-y-auto custom-scrollbar">
 							<MiniMapPreview
 								lng={editData.lng}
 								lat={editData.lat}

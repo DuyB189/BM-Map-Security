@@ -170,6 +170,12 @@ export interface Route {
   ngay_cap_nhat?: string;
 }
 
+export interface PersonCategoryNode {
+  id: string;
+  name: string;
+  parentId: string | null;
+}
+
 export interface GISData {
   menu: GISMenu[];
   xaphuong: Commune[];
@@ -180,4 +186,5 @@ export interface GISData {
   cskd: Business[];
   diemnong: Hotspot[];
   tuyenduong: Route[];
+  doituong_categories?: PersonCategoryNode[];
 }

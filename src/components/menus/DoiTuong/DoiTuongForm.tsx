@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import PersonCategoryPicker from "./PersonCategoryPicker";
 import { formatDate } from "../../../utils/date";
 import { getLocalDateStr } from "../../../utils/dateUtils";
 import VietnameseDatePicker from "../../VietnameseDatePicker";
@@ -139,25 +140,14 @@ export default function DoiTuongForm({ formData, setFormData }: Props) {
 				/>
 			</div>
 
-			<div className="space-y-1.5">
+			<div className="space-y-1.5 md:col-span-2">
 				<label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest pl-1">
 					Nhóm đối tượng chính
 				</label>
-				<select
-					className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm text-slate-700 outline-none focus:ring-2 focus:ring-cyan-500/20 focus:border-cyan-500 transition-all"
+				<PersonCategoryPicker
 					value={formData.loai || ""}
-					onChange={(e) => setFormData({ ...formData, loai: e.target.value })}>
-					<option value="">-- Chọn phân loại chính --</option>
-					<option value="Tội phạm ma túy">Tội phạm ma túy</option>
-					<option value="Trộm cắp tài sản">Trộm cắp tài sản</option>
-					<option value="Cờ bạc">Cờ bạc</option>
-					<option value="Hình sự">Hình sự</option>
-					<option value="Cướp giật tài sản">Cướp giật tài sản</option>
-					<option value="Gây rối trật tự công cộng">Gây rối trật tự công cộng</option>
-					<option value="Cố ý gây thương tích">Cố ý gây thương tích</option>
-					<option value="Đối tượng nghi vấn">Đối tượng nghi vấn</option>
-					<option value="Khác">Khác / Chưa phân loại</option>
-				</select>
+					onChange={(val) => setFormData({ ...formData, loai: val })}
+				/>
 			</div>
 
 			{/* Gắn nhiều nhãn phân loại */}

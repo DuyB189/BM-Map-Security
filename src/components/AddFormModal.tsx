@@ -97,7 +97,7 @@ export default function AddFormModal({
       {showForm && (
         <div className={isRouteMode 
           ? "fixed inset-0 z-[1000] pointer-events-none flex items-start justify-start pt-[86px] pl-4 pr-4 pb-4" 
-          : "fixed inset-0 bg-slate-900/55 z-[2000] flex items-center justify-center p-6"
+          : "fixed inset-0 bg-slate-900/55 z-[2000] flex items-center justify-center p-3 sm:p-4"
         }>
           <motion.div 
             initial={isRouteMode ? { x: -400, opacity: 0 } : { scale: 0.9, opacity: 0 }}
@@ -106,7 +106,7 @@ export default function AddFormModal({
             transition={isRouteMode ? { type: 'spring', damping: 25, stiffness: 200 } : undefined}
             className={isRouteMode 
               ? "bg-white rounded-3xl w-[380px] shadow-2xl border border-slate-200/80 overflow-hidden flex flex-col max-h-[calc(100vh-120px)] pointer-events-auto shrink-0"
-              : "bg-white rounded-3xl w-[95vw] max-w-6xl shadow-2xl overflow-hidden max-h-[92vh] flex flex-col"
+              : "bg-white rounded-3xl w-[96vw] max-w-[1560px] shadow-2xl overflow-hidden max-h-[92vh] flex flex-col"
             }
           >
             <div className="p-6 border-b border-slate-100 flex items-center justify-between bg-slate-50">
@@ -172,7 +172,7 @@ export default function AddFormModal({
               </div>
 
               {!isRouteMode ? (
-                <div className="w-full lg:w-[340px] xl:w-[380px] shrink-0 border-t lg:border-t-0 lg:border-l border-slate-100 bg-slate-50/70 p-4 flex flex-col gap-3 overflow-y-auto custom-scrollbar">
+                <div className="w-full lg:w-[300px] xl:w-[320px] 2xl:w-[350px] shrink-0 border-t lg:border-t-0 lg:border-l border-slate-100 bg-slate-50/70 p-4 flex flex-col gap-3 overflow-y-auto custom-scrollbar">
                   <MiniMapPreview
                     lng={selectedCoords?.[0] ?? null}
                     lat={selectedCoords?.[1] ?? null}

@@ -16,7 +16,9 @@ import {
 	History,
 	Camera,
 	ZoomIn,
+	CornerDownRight,
 } from "lucide-react";
+import { parsePersonCategoryPath } from "../../../utils/personCategories";
 
 interface Props {
 	details: any;
@@ -178,11 +180,23 @@ export default function DoiTuongDetails({ details, onClose, vuviecList = [] }: P
 									<span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">
 										Phân loại & Nhãn theo dõi
 									</span>
-									{details.loai && (
-										<h4 className="text-sm font-bold text-slate-750 mt-0.5 leading-snug">
-											{details.loai}
-										</h4>
-									)}
+									{details.loai &&
+										(() => {
+											const parsed = parsePersonCategoryPath(details.loai);
+											return (
+												<div className="mt-1 space-y-1">
+													<h4 className="text-sm font-bold text-slate-800 leading-snug">
+														{parsed.root}
+													</h4>
+													{parsed.subPath && (
+														<div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-sky-50 text-sky-700 border border-sky-200 text-[11px] font-semibold">
+															<CornerDownRight className="w-3 h-3 shrink-0" />
+															<span>{parsed.subPath}</span>
+														</div>
+													)}
+												</div>
+											);
+										})()}
 									{Array.isArray(details.nhom_nhan) &&
 										details.nhom_nhan.length > 0 && (
 											<div className="flex flex-wrap gap-1.5 mt-2">
